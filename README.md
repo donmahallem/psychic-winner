@@ -131,7 +131,7 @@ $C run --rm -e APP_URL=http://scx-tracker-candidate:8090/app browser node --test
 docker stop scx-tracker-candidate
 
 python cli.py backup
-docker tag scx-findings-tracker:candidate scx-findings-tracker:v6     # the next free number: an image that was live keeps its number
+docker tag scx-findings-tracker:candidate scx-findings-tracker:v7     # the next free number: an image that was live keeps its number
 docker tag scx-findings-tracker:candidate scx-findings-tracker:latest
 docker compose up -d --no-build --no-deps tracker   # the live tracker, a few seconds away; the database stays up
 
@@ -146,11 +146,11 @@ $C run --rm -e READ_ONLY=1 -e APP_URL=http://host.docker.internal:8090/app -e ON
 - **Which code runs.** `GET /api/health` has `revision`, the commit the image was built from
   (`null` in the development copy). `docker compose build` works too, but leaves it empty.
 - **Going back.** Tag the image with the number before as `latest`
-  (`docker tag scx-findings-tracker:v4 scx-findings-tracker:latest`), then the same
-  `docker compose up` line. `v5` is the image that is live since 2026-12-31. `v4` is the last one
-  with the old pages: it runs under today's `docker-compose.yml` and shows the old pages at `/`
-  and the web app at `/app`. An image from before a migration cannot open the database after
-  it: restore the backup that the tracker wrote before the migration.
+  (`docker tag scx-findings-tracker:v5 scx-findings-tracker:latest`), then the same
+  `docker compose up` line. `v6` is the image that is live since 2026-12-31, at schema 7. `v5` is
+  the one before it, at schema 6, without the code index. An image from before a migration
+  cannot open the database after it: restore the backup that the tracker wrote before the
+  migration.
 
 ## Tests
 

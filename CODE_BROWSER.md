@@ -1,6 +1,6 @@
 # Code index and browser for the tracker: improved docket
 
-Status: 2026-12-31, third version. Sections 1 and 2 are the reasoning; sections 3 to 7 are what is being built. It reworks the "Rust monorepo code-graph and triage index" docket; the last section compares the two point by point.
+Status: 2026-12-31, third version. Sections 1 and 2 are the reasoning; sections 3 to 7 are what is built. It reworks the "Rust monorepo code-graph and triage index" docket; the last section compares the two point by point.
 
 ## 1. What it is for
 
@@ -9,7 +9,7 @@ Status: 2026-12-31, third version. Sections 1 and 2 are the reasoning; sections 
 3. **What is known sits on the code.** Findings, leads and open pull requests hang on the symbol they are about.
 4. **People get a Code page** in the web app on the same data.
 
-Not a goal: several commits at once, graphs below the level of a function, an MCP server (the CLI and the HTTP API stay the way in).
+Not a goal: graphs below the level of a function, an MCP server (the CLI and the HTTP API stay the way in).
 
 ## 2. What was measured
 
@@ -42,7 +42,7 @@ There are three parts, each with one job:
 | Part | Where | Job |
 |---|---|---|
 | The tool | `..\code-index\` (a Docker tool like `cargo-crap`) | runs rust-analyzer over `repo\` offline, takes symbols and relations from its index, writes four files into `..\target\code-index\` |
-| The index in the tracker | schema 7, `app/code.py` | reads the four files (`/reports/code-index`), keeps one index, answers questions about it |
+| The index in the tracker | schema 7, `app/code.py` | reads the four files (`/reports/code-index`), keeps the index of the newest few commits, answers questions about them |
 | The view | CLI commands, and the page `/app/code` | the two-sided tree |
 
 One index, of the commit `repo\` is on. A new one is loaded beside the old one and takes its place
@@ -68,7 +68,7 @@ the package volume are mounted read only. Its README has the usage and the measu
   that stand under `#[test]` or `#[cfg(test)]`, and that count must be 0 (it is). A second check
   compares with the test-free mirror `crates\`: definitions on a line the mirror has blank, and
   files the mirror does not have. It is not 0 (81 definitions, 1 file), and every one of them is
-  live code: the mirror blanks some by mistake, see section 9.
+  live code: the mirror blanked some by mistake then, see section 9.
 - **A relation is derived**, since SCIP knows only occurrences: a reference belongs to the innermost
   definition whose range contains it. To a function it is `calls`, to anything else `uses`.
   `implements` leads from a method of a trait impl to the trait's method, and from the type to the
@@ -343,21 +343,15 @@ No source text.
 Placing findings and leads on symbols (`at <file:line>`), freshness per function, hints while
 filing, an agent's own checkout (`--tree <folder>`), source text, a run after each sync.
 
-## 9. Decisions still open
+## 9. Beside the index
 
-1. **`sync_main.ps1` is your file:** may it call the indexer, or does it stay a separate step?
-2. **`strip_tests.py` blanks live code.** Found by the cross-check of section 4, on the clone of
-   31 December 2026:
-   - A `#[cfg(test)]` that stands before a struct field or a field of a struct literal swallows
-     everything up to the end of the next brace block: 39 places, 81 live definitions in 31 files
-     are blank in the mirror (for example `Kinds::new` in `scx-step/src/unused.rs`).
-   - A `;` inside `[T; N]` ends a test item too early and leaves a fragment such as
-     ` 2]) -> Self {` behind: 26 files.
-
-   A fix of the function `find_test_item_spans` was tried in memory only: it blanks no live
-   definition, leaves no file with unpaired brackets, and would change 53 files of the mirror
-   (919 lines come back, 220 fragment lines go). The script is yours and the mirror is generated
-   by it, so nothing was changed. The code index does not depend on the mirror: it reads `repo\`.
+1. **`sync_main.ps1 -Index`** runs the indexer after a sync (about 15 minutes, 13 GB of memory).
+   Without the switch the index stays at the commit it was made from.
+2. **The test-free mirror was blanking live code.** The cross-check of section 4 found 81 live
+   definitions blank in 31 files, and fragments of tests left in 26: a `#[cfg(test)]` before a
+   field took everything up to the next brace block with it, and a `;` inside `[T; N]` ended a test
+   too early. `strip_tests.py` is corrected since 31 December 2026: no live definition is blank and
+   no file has unpaired brackets. The code index never depended on the mirror: it reads `repo\`.
 
 ## 10. The proposal, point by point
 
@@ -368,7 +362,7 @@ filing, an agent's own checkout (`--tree <folder>`), source text, a run after ea
 | F1.3 integer `name_id` | replaced by readable ids; the crate version is stripped from SCIP symbols |
 | F1.4 implements from `relationships` | the field is empty in rust-analyzer's output; read from the symbol text |
 | F1.5 filter derive calls | kept, plus a hub rule by measured fan-in |
-| F2 commit registry, partitions, retention | dropped: one commit, one index, switched atomically |
+| F2 commit registry, partitions, retention | reduced: the newest few commits are kept, each whole, without partitions |
 | F2.3 FULLTEXT | replaced by a word table |
 | F3 nearest ancestor and `git diff` overlay | replaced by blob ids and text hashes; done in the CLI for an agent's checkout |
 | F4.1 search, outline | kept |

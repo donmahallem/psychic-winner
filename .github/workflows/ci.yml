@@ -128,7 +128,7 @@ jobs:
       - name: Production build
         run: npm run build
       - name: Keep the built app
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: web-app
           path: static/app
@@ -146,7 +146,9 @@ jobs:
         run: docker build --build-arg REVISION="${GITHUB_SHA}" --tag findings-tracker:ci .
       - name: The image starts and has no pip
         run: |
-          docker run --rm --entrypoint python findings-tracker:ci -c "import app.main; print('imports')"
+          # Under the restrictions of the live service; the default database needs a place to lie
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL -e DATABASE_URL=sqlite:////tmp/findings.db \
+            --entrypoint python findings-tracker:ci -c "import app.main; print('imports')"
           if docker run --rm --entrypoint python findings-tracker:ci -m pip --version; then
             echo "pip is in the image that runs" && exit 1
           fi
