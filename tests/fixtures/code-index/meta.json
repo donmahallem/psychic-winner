@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "commit": "",
+  "built_at": "2026-12-31T17:31:57Z",
+  "index": {
+    "tool": "rust-analyzer test"
+  },
+  "extract_seconds": 0,
+  "left_out": {
+    "crates": [
+      "scx-testkit"
+    ],
+    "folders": [
+      "benches",
+      "tests"
+    ]
+  },
+  "counts": {
+    "files": 1,
+    "symbols": 9,
+    "external_symbols": 1,
+    "edges": 8,
+    "symbols_by_origin": {
+      "scx": 9,
+      "std": 1
+    },
+    "symbols_by_kind": {
+      "enum": 1,
+      "external fn": 1,
+      "fn": 4,
+      "struct": 1,
+      "trait": 1,
+      "variant": 2
+    },
+    "edges_by_kind": {
+      "calls": 3,
+      "calls to an external symbol": 1,
+      "implements": 2,
+      "uses": 3
+    },
+    "external_symbols_by_crate": {
+      "alloc": 1
+    }
+  },
+  "checks": {
+    "definitions": 9,
+    "definitions folded into their type": 1,
+    "left out: crate scx-testkit": 1,
+    "left out: folder tests": 1,
+    "methods of a trait impl": 1,
+    "references": 10,
+    "references inside a definition": 8,
+    "references outside every definition (imports, impl headers)": 2,
+    "references to a field, counted for its type": 1,
+    "symbols whose id needed a number to be unique": 0,
+    "definitions under #[test] or #[cfg(test)]": 0,
+    "examples of those": [],
+    "definitions on a line the test-free mirror has blank": null,
+    "examples of mirror lines": []
+  }
+}

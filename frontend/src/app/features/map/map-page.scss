@@ -1,0 +1,218 @@
+@use '@angular/material' as mat;
+@use 'styles/tokens';
+
+:host {
+  display: block;
+  height: 100%;
+}
+
+.frame {
+  background: var(--ground);
+  height: 100%;
+}
+
+.side {
+  border-inline-start: 1px solid var(--rule);
+  width: min(26rem, 92vw);
+}
+
+.side-note {
+  margin: 1rem;
+}
+
+.main {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tools {
+  align-items: center;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.scope {
+  font-weight: 600;
+}
+
+.pick {
+  width: 9.5rem;
+
+  &.small {
+    width: 7.5rem;
+  }
+}
+
+.plate-box {
+  background: var(--plate);
+  min-height: 16rem;
+  overflow: hidden;
+  position: relative;
+}
+
+.plate {
+  inset: 0;
+  position: absolute;
+}
+
+.busy {
+  inset: 0 0 auto;
+  position: absolute;
+  z-index: 2;
+}
+
+// What lies on the plate is lettered in the bright metal of a scribed line
+.over {
+  color: var(--scribe);
+  position: absolute;
+  z-index: 1;
+}
+
+// The controls of the view lie on the plate, lettered like it
+.view {
+  align-items: center;
+  display: flex;
+  gap: 0.25rem;
+  inset: 0.5rem 0.6rem auto auto;
+
+  @include mat.button-toggle-overrides(
+    (
+      background-color: color-mix(in srgb, var(--plate-deep) 82%, transparent),
+      text-color: var(--scribe),
+      selected-state-background-color: var(--scribe),
+      selected-state-text-color: var(--plate-deep),
+      divider-color: var(--scribe-dim),
+      state-layer-color: var(--scribe),
+      height: 32px,
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--scribe),
+      state-layer-color: var(--scribe),
+    )
+  );
+
+  mat-button-toggle-group {
+    border-color: var(--scribe-dim);
+  }
+}
+
+.counts {
+  font-size: var(--text-s);
+  inset: 0.6rem auto auto 0.8rem;
+  opacity: 0.85;
+}
+
+.legend {
+  background: color-mix(in srgb, var(--plate-deep) 82%, transparent);
+  border-radius: var(--radius);
+  display: grid;
+  font-size: var(--text-s);
+  gap: 0.1rem 0.9rem;
+  grid-template-columns: repeat(3, auto);
+  inset: auto auto 0.8rem 0.8rem;
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+
+  .rule {
+    color: var(--scribe-dim);
+    grid-column: 1 / -1;
+    margin-top: 0.2rem;
+    max-width: 19rem;
+  }
+}
+
+.hint {
+  font-size: var(--text-m);
+  inset: auto 0.8rem 0.8rem auto;
+  margin: 0;
+  max-width: 18rem;
+  opacity: 0.85;
+  text-align: end;
+}
+
+.trail {
+  align-items: center;
+  background: color-mix(in srgb, var(--plate-deep) 82%, transparent);
+  border-radius: var(--radius);
+  display: flex;
+  gap: 0.6rem;
+  inset: auto 0.8rem 0.8rem auto;
+  max-width: calc(100% - 23rem);
+  padding: 0.3rem 0.5rem 0.3rem 0.7rem;
+
+  ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.trail-name {
+  color: var(--scribe-dim);
+  font-size: var(--text-s);
+}
+
+.stop {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  color: var(--scribe);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-s);
+  padding: 0.1rem 0.4rem;
+
+  &:hover {
+    border-color: var(--scribe-dim);
+  }
+
+  &.here {
+    border-color: var(--brass);
+    color: var(--brass);
+  }
+
+  &:focus-visible {
+    outline-color: var(--brass);
+  }
+}
+
+.message {
+  background: var(--panel);
+  border-radius: var(--radius);
+  color: var(--ink);
+  inset: 50% auto auto 50%;
+  max-width: 26rem;
+  padding: 1rem 1.25rem;
+  transform: translate(-50%, -50%);
+
+  p {
+    margin: 0 0 0.75rem;
+  }
+
+  p:last-child {
+    margin: 0;
+  }
+}
+
+@media (max-width: 60rem) {
+  .legend,
+  .hint {
+    display: none;
+  }
+
+  .trail {
+    max-width: calc(100% - 1.6rem);
+  }
+}

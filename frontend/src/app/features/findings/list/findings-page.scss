@@ -1,0 +1,154 @@
+@use 'styles/tokens';
+
+:host {
+  @include tokens.page;
+  display: block;
+}
+
+.head {
+  @include tokens.title-row;
+}
+
+h1 {
+  @include tokens.page-title;
+}
+
+.intro {
+  @include tokens.intro;
+}
+
+.filters {
+  @include tokens.filter-row;
+
+  // The states are a second row of the same choices
+  & + & {
+    margin-top: 0;
+  }
+}
+
+.search {
+  flex: 1 1 18rem;
+  max-width: 30rem;
+}
+
+.pick {
+  flex: 0 1 11rem;
+}
+
+.number {
+  color: var(--ink-soft);
+  margin-inline-start: 0.25rem;
+}
+
+.count-line {
+  @include tokens.count-line;
+  width: fit-content;
+}
+
+.table-scroll {
+  @include tokens.table-scroll;
+}
+
+table {
+  width: 100%;
+}
+
+.cell {
+  @include tokens.cell;
+}
+
+.heat {
+  font-weight: 600;
+}
+
+.standing {
+  max-width: 13rem;
+  min-width: 8rem;
+}
+
+.title {
+  min-width: 16rem;
+  width: 100%;
+
+  p {
+    margin: 0.2rem 0 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.name {
+  color: var(--ink);
+  display: block;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.quiet {
+  @include tokens.quiet;
+}
+
+.labels {
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--text-s);
+  gap: 0.15rem 0.6rem;
+}
+
+.tag {
+  color: var(--ink);
+}
+
+.pulls {
+  min-width: 11rem;
+}
+
+.pull-list {
+  display: grid;
+  gap: 0.2rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.4rem;
+  }
+}
+
+// The icon is higher than a line of text
+.map {
+  padding-block: 0.25rem;
+}
+
+.message {
+  @include tokens.message;
+}
+
+.loosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 50rem) {
+  .search,
+  .pick {
+    flex: 1 1 9rem;
+    max-width: none;
+  }
+
+  .search {
+    flex-basis: 100%;
+  }
+
+  .title {
+    min-width: 0;
+  }
+}

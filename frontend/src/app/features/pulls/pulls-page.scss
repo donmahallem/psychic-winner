@@ -1,0 +1,43 @@
+@use 'styles/tokens';
+
+:host {
+  @include tokens.page;
+  display: block;
+}
+
+.title-row {
+  @include tokens.title-row;
+}
+
+h1 {
+  @include tokens.page-title;
+}
+
+.intro {
+  @include tokens.intro;
+}
+
+.filter-row {
+  @include tokens.filter-row;
+}
+
+.field {
+  flex: 0 1 20rem;
+}
+
+.order {
+  flex: 0 1 15rem;
+}
+
+.count-line {
+  @include tokens.count-line;
+}
+
+.message {
+  @include tokens.message;
+  max-width: 34rem;
+
+  button {
+    margin-inline-end: 0.5rem;
+  }
+}

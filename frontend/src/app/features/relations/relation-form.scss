@@ -1,0 +1,64 @@
+@use 'styles/tokens';
+
+:host {
+  @include tokens.panel;
+  display: block;
+  margin-top: 1rem;
+}
+
+h2 {
+  @include tokens.heading;
+  margin-bottom: 0.75rem;
+}
+
+h3 {
+  @include tokens.heading(var(--text-read));
+  margin: 1.1rem 0 0.3rem;
+}
+
+.sides {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  margin-bottom: 0.75rem;
+}
+
+.side {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.none {
+  @include tokens.quiet;
+  margin: 0;
+}
+
+.kinds {
+  display: grid;
+  gap: 0.15rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+}
+
+.meaning {
+  color: var(--ink-soft);
+  display: block;
+}
+
+.note {
+  margin-top: 1rem;
+  width: min(46rem, 100%);
+}
+
+.state {
+  color: var(--ink-soft);
+  margin: 0.5rem 0;
+  min-height: 1.45em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

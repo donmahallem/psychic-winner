@@ -1,0 +1,238 @@
+<mat-sidenav-container class="frame">
+  <mat-sidenav
+    class="side"
+    position="end"
+    [mode]="narrow() ? 'over' : 'side'"
+    [opened]="!!at()"
+    [autoFocus]="false"
+    disableClose
+    role="region"
+    aria-label="The chosen node"
+  >
+    @if (node(); as chosenNode) {
+      <app-node-panel
+        [detail]="chosenNode"
+        [leftOut]="leftOut()"
+        [way]="way()"
+        [wayBusy]="wayBusy()"
+        (walk)="choose($event)"
+        (bringAll)="bringAll()"
+        (around)="onlyAround($event)"
+        (findWay)="findWay($event)"
+        (clearWay)="way.set(null)"
+        (closed)="choose(null)"
+      />
+    } @else if (detail.isLoading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading the node" />
+    } @else if (unknownPull(); as pull) {
+      <h2 class="side-note">#{{ pull.number }} is not on the map</h2>
+      <p class="side-note">
+        The tracker has no pull request with this number. It knows those it has read from GitHub,
+        and #{{ pull.number }} may be an issue.
+      </p>
+      <p class="side-note actions">
+        <a matButton="outlined" [href]="pull.url" target="_blank" rel="noopener noreferrer">
+          Open #{{ pull.number }} on GitHub
+        </a>
+        <button matButton type="button" (click)="choose(null)">Close</button>
+      </p>
+    } @else if (detail.error()) {
+      <p class="side-note">{{ failure() }}</p>
+      <p class="side-note">
+        <button matButton="outlined" type="button" (click)="choose(null)">Close</button>
+      </p>
+    }
+  </mat-sidenav>
+
+  <mat-sidenav-content class="main">
+    <div class="tools" role="group" aria-label="What the map shows">
+      <mat-chip-listbox
+        multiple
+        aria-label="Kinds of node on the map"
+        (change)="setKinds($event.value)"
+      >
+        @for (kind of kinds; track kind) {
+          <mat-chip-option [value]="kind" [selected]="shown().has(kind)">
+            <app-glyph [kind]="kind" />
+            {{ kindName[kind].many }}
+          </mat-chip-option>
+          @if (kind === 'pr' && !around()) {
+            <!-- The explanation is on the chip itself for a screen reader, and on its text as a
+                 tooltip: a tooltip on the chip would break the list of options for a reader. -->
+            <mat-chip-option
+              value="others"
+              [selected]="clashes() === '1'"
+              aria-description="Open pull requests of anybody that change a file of a finding"
+            >
+              <span
+                class="explained"
+                matTooltip="Open pull requests of anybody that change a file of a finding"
+              >
+                <app-glyph kind="pr" as="partial" />
+                PRs of others
+              </span>
+            </mat-chip-option>
+          }
+        }
+      </mat-chip-listbox>
+
+      @if (around(); as centre) {
+        <span class="scope">Around {{ centre }}</span>
+        <mat-button-toggle-group
+          hideSingleSelectionIndicator
+          aria-label="Steps away from the node"
+          [value]="depth()"
+          (change)="go({ depth: $event.value })"
+        >
+          @for (d of depths; track d) {
+            <mat-button-toggle [value]="d"
+              >{{ d }} {{ d === 1 ? 'step' : 'steps' }}</mat-button-toggle
+            >
+          }
+        </mat-button-toggle-group>
+        <button
+          matButton="outlined"
+          type="button"
+          (click)="go({ around: null, depth: null }, 'step')"
+        >
+          Show the whole map
+        </button>
+      } @else {
+        <mat-button-toggle-group
+          hideSingleSelectionIndicator
+          aria-label="Which findings"
+          [value]="everything() ? 'all' : 'active'"
+          (change)="go({ status: $event.value === 'all' ? 'all' : null })"
+        >
+          <mat-button-toggle value="active">Unfinished</mat-button-toggle>
+          <mat-button-toggle value="all">All findings</mat-button-toggle>
+        </mat-button-toggle-group>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick">
+          <mat-label>Crate</mat-label>
+          <mat-select
+            [value]="crate() ?? ''"
+            (selectionChange)="go({ crate: $event.value || null })"
+          >
+            <mat-option value="">Any crate</mat-option>
+            @for (name of crates(); track name) {
+              <mat-option [value]="name">{{ name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick small">
+          <mat-label>Tag</mat-label>
+          <mat-select [value]="tag() ?? ''" (selectionChange)="go({ tag: $event.value || null })">
+            <mat-option value="">Any tag</mat-option>
+            @for (name of tags(); track name) {
+              <mat-option [value]="name">{{ name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        @if (shown().has('file')) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick small">
+            <mat-label>Files</mat-label>
+            <mat-select
+              [value]="fileChoice()"
+              (selectionChange)="go({ files: $event.value === 'shared' ? null : $event.value })"
+            >
+              <mat-option value="shared">Shared by findings</mat-option>
+              <mat-option value="all">All of findings</mat-option>
+            </mat-select>
+          </mat-form-field>
+        }
+      }
+    </div>
+
+    <div class="plate-box">
+      @if (graph.isLoading()) {
+        <mat-progress-bar class="busy" mode="indeterminate" aria-label="Loading the map" />
+      }
+      <div #plate class="plate" role="img" [attr.aria-label]="summary()"></div>
+
+      <div class="over view" role="group" aria-label="The view">
+        <mat-button-toggle-group
+          hideSingleSelectionIndicator
+          aria-label="Flat or in space"
+          [value]="isFlat() ? 2 : 3"
+          (change)="go({ flat: $event.value === 2 ? 1 : null })"
+        >
+          <mat-button-toggle [value]="3">In space</mat-button-toggle>
+          <mat-button-toggle [value]="2">Flat</mat-button-toggle>
+        </mat-button-toggle-group>
+        <button
+          matIconButton
+          type="button"
+          aria-label="Show the whole map in the view"
+          matTooltip="Show everything"
+          (click)="fit()"
+        >
+          <mat-icon svgIcon="fit" />
+        </button>
+      </div>
+
+      @if (failure() && !graph.hasValue()) {
+        <div class="over message" role="alert">
+          <p>{{ failure() }}</p>
+          <button matButton="filled" type="button" (click)="graph.reload()">
+            Load the map again
+          </button>
+        </div>
+      } @else if (noWebgl()) {
+        <div class="over message" role="alert">
+          <p>
+            The map cannot be drawn in this browser ({{ noWebgl() }}). Find a node above: the list
+            of its connections walks the same graph.
+          </p>
+        </div>
+      } @else if (graph.hasValue() && !view().nodes.length) {
+        <div class="over message">
+          <p>Nothing matches these choices. Show more kinds of node, or all findings.</p>
+        </div>
+      }
+
+      <div class="over counts" aria-live="polite">
+        {{ view().nodes.length }} nodes, {{ view().edges.length }} connections
+        @if (loaded()?.truncated) {
+          <span>. There is more than the map can take: narrow it by crate or tag.</span>
+        }
+      </div>
+
+      <ul class="over legend" aria-label="What the marks mean">
+        @for (item of legend; track item.state) {
+          <li><app-glyph kind="finding" [as]="item.state" onPlate /> {{ item.words }}</li>
+        }
+        <li class="rule">A hollow mark waits for another. A larger one is more pressing.</li>
+      </ul>
+
+      @if (trail().length > 1) {
+        <nav class="over trail" aria-label="The walk so far">
+          <span class="trail-name">Walk</span>
+          <ol>
+            @for (node of trail(); track $index) {
+              <li>
+                <button
+                  type="button"
+                  class="stop"
+                  [class.here]="node.id === chosen()"
+                  [attr.aria-current]="node.id === chosen() ? 'step' : null"
+                  [matTooltip]="node.title"
+                  (click)="choose(node.id)"
+                >
+                  <app-glyph [node]="node" onPlate />
+                  {{ nameOf(node) }}
+                </button>
+              </li>
+            }
+          </ol>
+        </nav>
+      } @else if (!at() && graph.hasValue()) {
+        <p class="over hint">
+          Click a mark to see what it is connected to, and walk on from there.
+        </p>
+      }
+    </div>
+  </mat-sidenav-content>
+</mat-sidenav-container>

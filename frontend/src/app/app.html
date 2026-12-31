@@ -1,0 +1,87 @@
+<header class="bar">
+  <a class="brand" routerLink="/map">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="1" y="1" width="22" height="22" rx="3" />
+      <path d="M7 16.5 12 7.500l5.500 6" />
+      <circle cx="7" cy="16.500" r="2.200" />
+      <circle cx="12" cy="7.500" r="2.200" />
+      <circle cx="17.500" cy="13.500" r="2.200" />
+    </svg>
+    scx findings
+  </a>
+
+  <nav mat-tab-nav-bar class="pages" mat-stretch-tabs="false" aria-label="Pages" [tabPanel]="page">
+    @for (item of pages; track item.path) {
+      <a
+        mat-tab-link
+        [routerLink]="item.path"
+        routerLinkActive
+        #link="routerLinkActive"
+        [active]="link.isActive"
+      >
+        {{ item.name }}
+        @if (item.path === '/attention') {
+          <!-- It has its room before the number is there, so that the tabs do not move -->
+          <span class="to-do">
+            @if (toDo(); as n) {
+              <span class="number" aria-hidden="true">{{ n.short }}</span>
+              <span class="aside-note">, {{ n.words }}</span>
+            }
+          </span>
+        }
+      </a>
+    }
+  </nav>
+
+  <!-- The search and the menu bring Material's forms, overlays and dialogs with them, which the
+       first picture does not need. What stands in for them is a real control of the same name
+       and size. It lies on top of the real one until that has taken over from it, and is not a
+       @placeholder, because Angular takes that away too early: a key pressed then would be lost. -->
+  <div #searchPlace class="jump">
+    @defer (on idle; on interaction(searchPlace)) {
+      <app-jump
+        [label]="searchName"
+        [standIn]="earlySearch()"
+        (ready)="searchReady.set(true)"
+        (picked)="open($event)"
+      />
+    }
+    @if (!searchReady()) {
+      <div class="stand-in">
+        <mat-icon svgIcon="search" />
+        <input
+          #earlySearch
+          appStandIn
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          [attr.aria-label]="searchName"
+          [placeholder]="searchName"
+        />
+      </div>
+    }
+  </div>
+
+  <div #menuPlace class="menu">
+    @defer (on idle; on interaction(menuPlace)) {
+      <app-tool-menu [label]="menuName" [standIn]="earlyMenu()" (ready)="menuReady.set(true)" />
+    }
+    @if (!menuReady()) {
+      <button
+        #earlyMenu
+        appStandIn
+        matIconButton
+        type="button"
+        class="on-top"
+        aria-haspopup="menu"
+        [attr.aria-label]="menuName"
+      >
+        <mat-icon svgIcon="dots" />
+      </button>
+    }
+  </div>
+</header>
+
+<mat-tab-nav-panel #page class="page">
+  <router-outlet />
+</mat-tab-nav-panel>

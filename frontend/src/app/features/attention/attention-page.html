@@ -1,0 +1,87 @@
+<header class="title-row">
+  <h1 id="attention-title" tabindex="-1">Attention</h1>
+</header>
+
+<div class="filter-row">
+  <mat-slide-toggle [checked]="withSeen()" (change)="go({ seen: $event.checked ? 1 : null })">
+    Also what was marked as seen
+  </mat-slide-toggle>
+</div>
+
+<app-load-state
+  what="the things to do"
+  [loading]="attention.isLoading()"
+  [error]="attention.error()"
+  (again)="attention.reload()"
+/>
+<p class="count-line" role="status">
+  {{ count() }}
+  @if (count() && lastSync()) {
+    as of the last sync with GitHub, <app-when [time]="lastSync()" />
+  }
+</p>
+@if (pulls.error()) {
+  <app-load-state
+    what="the titles and states of the pull requests"
+    [error]="pulls.error()"
+    (again)="pulls.reload()"
+  />
+}
+
+@if (groups(); as all) {
+  @for (group of all; track group.task) {
+    <section [attr.aria-labelledby]="'attention-' + group.task">
+      <h2 [id]="'attention-' + group.task" tabindex="-1">
+        {{ group.title }} <span class="count">{{ group.items.length }}</span>
+      </h2>
+      @if (group.note) {
+        <p class="note">{{ group.note }}</p>
+      }
+      <ul class="items">
+        @for (item of group.items; track item.key) {
+          <li class="item">
+            <app-attention-item [item]="item" (mark)="markSeen($event, group)" />
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <div class="message">
+      <p><strong>Nothing needs you now.</strong></p>
+      <p>
+        No review is open, no CI fails and nothing has landed unnoticed, as of the last sync.
+        @if (!withSeen()) {
+          What was marked as seen comes back when something changes there.
+        }
+      </p>
+    </div>
+  }
+
+  @if (marked().length) {
+    <section aria-labelledby="attention-seen">
+      <h2 id="attention-seen">
+        Marked as seen <span class="count">{{ marked().length }}</span>
+      </h2>
+      <p class="note">Nothing changed there since. What changes stands above again.</p>
+      <ul class="items">
+        @for (item of marked(); track item.key) {
+          <li class="item"><app-attention-item [item]="item" /></li>
+        }
+      </ul>
+    </section>
+  } @else if (withSeen()) {
+    <p class="foot">Nothing is marked as seen.</p>
+  }
+
+  <footer class="foot">
+    @if (all.length) {
+      <p>
+        Marking a pull request as seen hides everything about it here, until something changes
+        there.
+      </p>
+    }
+    @if (linked(); as known) {
+      <app-sync-note [linked]="known" />
+    }
+  </footer>
+}

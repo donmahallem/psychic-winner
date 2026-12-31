@@ -1,0 +1,79 @@
+<article>
+  @if (finding(); as f) {
+    @if (store.loaded.error(); as error) {
+      <app-load-state what="the finding" [error]="error" (again)="store.refresh()" />
+      <p class="quiet">What stands here was loaded before and may be out of date.</p>
+    }
+    <app-head-part [finding]="f" />
+    <app-news-part [finding]="f" (checked)="toTop()" />
+    <app-facts-part [finding]="f" />
+
+    <div class="columns">
+      <div class="text">
+        @for (field of texts().shown; track field) {
+          <app-text-part
+            [finding]="f"
+            [field]="field"
+            [begin]="begun().has(field)"
+            (finished)="ended(field)"
+          />
+        }
+        @if (texts().more.length) {
+          <div class="more">
+            <span class="quiet">Nothing written yet for:</span>
+            @for (field of texts().more; track field) {
+              <button matButton type="button" [attr.data-add]="field" (click)="write(field)">
+                <mat-icon svgIcon="plus" />
+                {{ fieldName[field] }}
+              </button>
+            }
+          </div>
+        }
+        <app-notes-part [finding]="f" />
+        @if (f.notes_md) {
+          <details>
+            <summary>
+              The markdown file it was imported from
+              @if (f.source_md_file) {
+                <span class="path">{{ f.source_md_file }}</span>
+              }
+            </summary>
+            <app-markdown [text]="f.notes_md" />
+          </details>
+        }
+      </div>
+
+      <div class="connected">
+        <app-files-part [finding]="f" />
+        <app-pulls-part [finding]="f" />
+        <app-relations-part [finding]="f" />
+        <app-deps-part [finding]="f" />
+        <app-bundle-part [finding]="f" />
+        <app-rank-part [finding]="f" />
+        <section aria-labelledby="cli">
+          <h2 id="cli">The same from the command line</h2>
+          <app-command-line [command]="'python cli.py show ' + f.id + ' --full'" />
+          <button matButton type="button" class="danger" (click)="remove()">
+            Delete this finding
+          </button>
+        </section>
+      </div>
+    </div>
+  } @else if (store.missing()) {
+    <div class="missing" role="alert">
+      <h1>There is no finding {{ id() }}</h1>
+      <p>The number may be wrong, or the finding was deleted.</p>
+      <a matButton="filled" routerLink="/findings">Go to the list of findings</a>
+    </div>
+  } @else {
+    @if (store.loaded.error()) {
+      <h1>Finding {{ id() }}</h1>
+    }
+    <app-load-state
+      what="the finding"
+      [loading]="!store.loaded.error()"
+      [error]="store.loaded.error()"
+      (again)="store.loaded.reload()"
+    />
+  }
+</article>

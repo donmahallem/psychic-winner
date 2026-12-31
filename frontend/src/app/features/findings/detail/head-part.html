@@ -1,0 +1,126 @@
+@let f = finding();
+<header>
+  <h1 id="finding-title" tabindex="-1">{{ f.title }}</h1>
+  <p class="what">
+    <app-glyph kind="finding" [as]="state()" />
+    <span>F{{ f.id }}</span>
+    <button
+      matIconButton
+      type="button"
+      [attr.aria-label]="'Copy F' + f.id"
+      matTooltip="Copy the number"
+      (click)="copyNumber()"
+    >
+      <mat-icon svgIcon="copy" />
+    </button>
+    <app-state-tag [state]="state()">{{ stateWords() }}</app-state-tag>
+    @if (waits()) {
+      <app-state-tag state="off">waits for something</app-state-tag>
+    }
+    @if (f.claimed_by) {
+      <span
+        >Claimed by <strong>{{ f.claimed_by }}</strong>
+        <app-when class="quiet" [time]="f.claimed_at"
+      /></span>
+    }
+    @if (f.legacy_id) {
+      <span class="quiet">formerly {{ f.legacy_id }}</span>
+    }
+  </p>
+  @if (f.advice) {
+    <p class="advice">{{ f.advice }}</p>
+  }
+
+  @if (naming.open()) {
+    <form [formGroup]="titleForm" (ngSubmit)="saveNaming()">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+        <mat-label>Title</mat-label>
+        <input matInput required formControlName="title" autocomplete="off" data-first="title" />
+        <mat-error>{{ errorText(titleForm.controls.title) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+        <mat-label>Advice</mat-label>
+        <input matInput formControlName="advice" autocomplete="off" />
+        <mat-hint>One line for whoever takes it up</mat-hint>
+        <mat-error>{{ errorText(titleForm.controls.advice) }}</mat-error>
+      </mat-form-field>
+      <div class="buttons">
+        <button matButton="filled" type="submit" [disabled]="naming.saving()">Save changes</button>
+        <button matButton type="button" (click)="naming.close()">Cancel</button>
+      </div>
+    </form>
+  }
+
+  <div class="actions">
+    <button matButton="filled" type="button" data-state-menu [matMenuTriggerFor]="states">
+      Change the state
+      <mat-icon svgIcon="more" iconPositionEnd />
+    </button>
+    <mat-menu #states="matMenu">
+      @for (status of others(); track status) {
+        <button mat-menu-item type="button" (click)="setState(status)">
+          {{ action[status].button }}
+        </button>
+      }
+    </mat-menu>
+    @if (!landing.open()) {
+      <button matButton="outlined" type="button" data-edit="land" (click)="startLanding()">
+        Land with a commit
+      </button>
+    }
+    @if (f.claimed_by) {
+      <button matButton="outlined" type="button" data-claim (click)="release()">Release</button>
+      @if (mine()) {
+        <button matButton type="button" (click)="claimAs(f.claimed_by)">
+          Claim for 8 more hours
+        </button>
+      }
+    } @else if (claimable()) {
+      <button matButton="outlined" type="button" data-claim (click)="claim()">Claim</button>
+    }
+    @if (!naming.open()) {
+      <button matButton type="button" data-edit="title" (click)="startNaming()">
+        Edit title and advice
+      </button>
+    }
+    <a matButton routerLink="/map" [queryParams]="{ at: 'F' + f.id }">Show on the map</a>
+    <a matButton [href]="'/api/export/md/' + f.id" target="_blank" rel="noopener noreferrer">
+      Export as markdown<span class="aside-note">, opens beside this page</span>
+      <mat-icon svgIcon="open" iconPositionEnd />
+    </a>
+  </div>
+
+  @if (landing.open()) {
+    <form [formGroup]="landForm" (ngSubmit)="land()" aria-label="Land with a commit">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+        <mat-label>Commit on main</mat-label>
+        <input
+          matInput
+          required
+          class="code"
+          formControlName="commit"
+          autocomplete="off"
+          spellcheck="false"
+          data-first="land"
+        />
+        <mat-hint>This page does not check that it is on main. cli.py land does</mat-hint>
+        <mat-error>{{ errorText(landForm.controls.commit) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+        <mat-label>What is left</mat-label>
+        <textarea matInput rows="2" formControlName="remaining"></textarea>
+        <mat-hint>Empty when the commit covers all of it</mat-hint>
+      </mat-form-field>
+      <div class="wide">
+        <p class="quiet">The same from the command line, which checks the commit first:</p>
+        <app-command-line [command]="landCommand()" />
+      </div>
+      <div class="buttons">
+        <button matButton="filled" type="submit" [disabled]="landing.saving()">
+          {{ landForm.value.remaining?.trim() ? 'Land it as partly done' : 'Land it as done' }}
+        </button>
+        <button matButton type="button" (click)="landing.close()">Cancel</button>
+      </div>
+    </form>
+  }
+</header>

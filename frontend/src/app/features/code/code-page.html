@@ -1,0 +1,227 @@
+<h1 class="aside-note">Code</h1>
+
+<div class="tools">
+  <app-symbol-search
+    class="search"
+    [crates]="allCrates()"
+    [version]="version()"
+    (crate)="openCrate($event.crate)"
+    (picked)="open($event.id)"
+  />
+  @if (place() === 'tree') {
+    <div class="choices" role="group" aria-label="What the tree shows">
+      <app-stepper
+        label="Callers"
+        [value]="up()"
+        [most]="mostSteps"
+        (changed)="go({ up: toAddress($event) })"
+      />
+      <app-stepper
+        label="Callees"
+        [value]="down()"
+        [most]="mostSteps"
+        (changed)="go({ down: toAddress($event) })"
+      />
+      <mat-chip-listbox
+        multiple
+        aria-label="Kinds of relation"
+        (change)="setRelations($event.value ?? [])"
+      >
+        @for (relation of allRelations; track relation) {
+          <mat-chip-option [value]="relation" [selected]="relations().includes(relation)">
+            {{ relationName[relation] }}
+          </mat-chip-option>
+        }
+      </mat-chip-listbox>
+      <mat-slide-toggle
+        [checked]="withOutside()"
+        (change)="go({ outside: $event.checked ? null : 0 })"
+      >
+        Outside symbols
+      </mat-slide-toggle>
+      @if (hasPairs()) {
+        <mat-slide-toggle
+          data-similar-choice
+          [checked]="withSimilar()"
+          (change)="go({ similar: $event.checked ? null : 0 })"
+        >
+          Similar symbols
+        </mat-slide-toggle>
+      }
+      <mat-button-toggle-group
+        hideSingleSelectionIndicator
+        aria-label="Picture or list"
+        [value]="asList() ? 'list' : 'picture'"
+        (change)="go({ view: $event.value })"
+      >
+        <mat-button-toggle value="picture">Picture</mat-button-toggle>
+        <mat-button-toggle value="list">List</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+  }
+</div>
+
+<div class="about">
+  @let here = where();
+  <app-code-trail [crate]="here.crate" [file]="here.file" [symbol]="here.symbol" />
+  <span role="status">{{ shown() }}</span>
+  @if (chosenIndex(); as chosen) {
+    <app-commit-choice [indexes]="indexes()" [shown]="chosen" [since]="sinceIndex()" />
+  } @else {
+    <span>
+      @if (built(); as index) {
+        @if (index.commit) {
+          Index of commit <code>{{ index.commit.slice(0, 10) }}</code>, built
+          <app-when [time]="index.built_at" />
+        }
+      }
+    </span>
+  }
+  @if (similarNote(); as why) {
+    <span>No similar symbols are shown. {{ why }}</span>
+  }
+  @if (loadingIndex(); as part) {
+    <span>A new index is being loaded: {{ part }}</span>
+  } @else if (failedIndex(); as failed) {
+    <span class="stale">
+      The last load of an index failed <app-when [time]="failed.ended_at" />: {{ failed.error }}
+    </span>
+  }
+  @if (newer(); as head) {
+    <span class="stale">
+      The clone is at another commit now, <code>{{ head }}</code>, so lines may have moved. Run
+      <code>..\code-index\run_index.ps1</code> for a new index.
+    </span>
+  }
+</div>
+
+@if (noIndex()) {
+  <div class="message">
+    <p>
+      The tracker has no index of scx's symbols yet. This command builds one from the clone, in a
+      container without network:
+    </p>
+    <p><app-command-line command="..\code-index\run_index.ps1" /></p>
+    <p>And this one, in the folder of the tracker, loads it:</p>
+    <p><app-command-line command="python cli.py index-code" /></p>
+    <p>
+      <button matButton="outlined" type="button" (click)="index.reload()">Look again</button>
+    </p>
+  </div>
+} @else if (missingCommit(); as missing) {
+  <div class="message" data-missing-commit>
+    <p>The address names commit "{{ missing }}", and no index of that is loaded. These are:</p>
+    <ul class="candidates">
+      @for (one of indexes(); track one.id) {
+        <li>
+          <button type="button" (click)="showCommit(one.id)">{{ commitWords(one) }}</button>
+        </li>
+      }
+    </ul>
+  </div>
+} @else if (showsChanges()) {
+  <app-code-changes
+    [crate]="crate() ?? ''"
+    [file]="file() ?? ''"
+    [change]="change() ?? ''"
+    [page]="page()"
+    [version]="version()"
+    [index]="indexId()"
+  />
+} @else if (place() === 'file') {
+  <app-file-outline
+    [file]="file() ?? ''"
+    [q]="q() ?? ''"
+    [kind]="kind() ?? ''"
+    [alike]="alike() ?? ''"
+    [changed]="changed() ?? ''"
+    [version]="version()"
+    [index]="indexId()"
+    (found)="path.set($event)"
+  />
+} @else if (place() === 'crate') {
+  <app-crate-view
+    [crate]="crate() ?? ''"
+    [q]="q() ?? ''"
+    [version]="version()"
+    [pairs]="hasPairs()"
+    [index]="indexId()"
+  />
+} @else if (place() === 'crates') {
+  <app-load-state
+    what="the crates"
+    [loading]="crates.isLoading()"
+    [error]="crates.error()"
+    (again)="crates.reload()"
+  />
+  @if (crates.hasValue()) {
+    <app-crate-list
+      [crates]="allCrates()"
+      [q]="q() ?? ''"
+      [sort]="sort()"
+      [direction]="dir()"
+      [comparing]="!!since()"
+    />
+  }
+} @else {
+  <app-load-state
+    what="the tree"
+    [loading]="answer.isLoading()"
+    [error]="candidates() ? null : answer.error()"
+    (again)="answer.reload()"
+  />
+
+  @if (candidates(); as several) {
+    <section class="message" aria-labelledby="code-candidates">
+      <h2 id="code-candidates">Which one?</h2>
+      <p>{{ several.length }} symbols fit "{{ at() }}". Pick the one to put in the middle.</p>
+      <ul class="candidates">
+        @for (symbol of several; track symbol.id) {
+          <li>
+            <button type="button" (click)="open(symbol.id)">
+              <app-symbol-line [symbol]="symbol" />
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  } @else if (tree(); as sides) {
+    <div class="body" [class.as-list]="asList()">
+      <div class="main">
+        @if (asList()) {
+          <app-tree-list
+            class="list"
+            [tree]="sides"
+            [choices]="choices()"
+            [chosen]="chosen()"
+            (choose)="chosen.set($event)"
+            (centre)="putInMiddle($event)"
+          />
+        } @else {
+          @for (words of empty(); track words) {
+            <p class="empty">{{ words }}</p>
+          }
+          <app-tree-picture
+            class="picture"
+            [tree]="sides"
+            [chosen]="chosen()"
+            (choose)="chosen.set($event)"
+            (centre)="putInMiddle($event)"
+          />
+          <app-picture-legend [similar]="hasPairs()" [comparing]="!!since()" />
+        }
+      </div>
+      @if (chosenTwig(); as twig) {
+        <section class="side" aria-label="The chosen symbol">
+          <app-symbol-facts
+            [twig]="twig"
+            [middle]="sides.middle.symbol"
+            [withSimilar]="choices().similar"
+            [version]="version()"
+            (centre)="putInMiddle($event)"
+          />
+        </section>
+      }
+    </div>
+  }
+}

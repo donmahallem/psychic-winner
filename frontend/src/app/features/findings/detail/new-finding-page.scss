@@ -1,0 +1,32 @@
+@use 'styles/tokens';
+
+.page {
+  @include tokens.page;
+}
+
+h1 {
+  @include tokens.page-title;
+}
+
+.intro {
+  @include tokens.intro;
+  margin-bottom: 1rem;
+}
+
+fieldset {
+  align-items: start;
+  border: 0;
+  display: grid;
+  gap: 0.75rem;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  margin: 0;
+  min-width: 0;
+  padding: 0 0 0.75rem;
+}
+
+legend {
+  @include tokens.heading(var(--text-l));
+  margin-bottom: 0.6rem;
+  padding: 0;
+}

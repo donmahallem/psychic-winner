@@ -1,0 +1,204 @@
+@let n = node();
+<header class="head">
+  <p class="what">
+    <app-glyph [node]="n" />
+    <span>{{ kind() }}</span>
+    @if (state()) {
+      <app-state-tag [state]="stateName()">{{ state() }}</app-state-tag>
+    }
+    @if (n.type === 'finding' && n.blocked && n.status !== 'blocked') {
+      <app-state-tag state="off">waits for something</app-state-tag>
+    }
+  </p>
+  <button
+    matIconButton
+    type="button"
+    class="close"
+    aria-label="Close the panel"
+    (click)="closed.emit()"
+  >
+    <mat-icon svgIcon="close" />
+  </button>
+  <h2>{{ name() }}</h2>
+  <p class="title" [class.path]="n.type === 'file'">{{ n.title }}</p>
+</header>
+
+<dl class="facts">
+  @switch (n.type) {
+    @case ('finding') {
+      <div>
+        <dt>Severity</dt>
+        <dd>{{ n.severity }}</dd>
+      </div>
+      <div>
+        <dt>Heat</dt>
+        <dd>{{ n.heat.toFixed(0) }}</dd>
+      </div>
+      @if (n.tags.length) {
+        <div>
+          <dt>Tags</dt>
+          <dd>{{ n.tags.join(', ') }}</dd>
+        </div>
+      }
+      @if (n.claimed_by) {
+        <div>
+          <dt>Claimed by</dt>
+          <dd>{{ n.claimed_by }}</dd>
+        </div>
+      }
+    }
+    @case ('pr') {
+      <div>
+        <dt>Author</dt>
+        <dd>{{ n.author || 'unknown' }}</dd>
+      </div>
+      @if (n.open && n.ci) {
+        <div>
+          <dt>CI</dt>
+          <dd>{{ n.ci }}</dd>
+        </div>
+      }
+      @if (n.unresolved) {
+        <div>
+          <dt>Open review threads</dt>
+          <dd>{{ n.unresolved }}</dd>
+        </div>
+      }
+    }
+    @case ('lead') {
+      <div>
+        <dt>Source</dt>
+        <dd>{{ n.source }}</dd>
+      </div>
+      @if (n.severity) {
+        <div>
+          <dt>Severity</dt>
+          <dd>{{ n.severity }}</dd>
+        </div>
+      }
+    }
+    @case ('file') {
+      @if (n.crate) {
+        <div>
+          <dt>Crate</dt>
+          <dd>{{ n.crate }}</dd>
+        </div>
+      }
+    }
+  }
+  <div>
+    <dt>Connections</dt>
+    <dd>{{ n.degree }}</dd>
+  </div>
+</dl>
+
+<div class="actions">
+  @switch (n.type) {
+    @case ('finding') {
+      <a matButton="filled" [routerLink]="['/findings', n.number]">Open the finding</a>
+    }
+    @case ('pr') {
+      @if (n.url) {
+        <a matButton="filled" [href]="n.url" target="_blank" rel="noopener noreferrer">
+          Open on GitHub
+          <mat-icon svgIcon="open" iconPositionEnd />
+        </a>
+      }
+    }
+    @case ('lead') {
+      <a matButton="filled" routerLink="/leads" [queryParams]="{ q: n.id, status: 'all' }">
+        Open the lead
+      </a>
+    }
+  }
+  <button matButton="outlined" type="button" (click)="around.emit(n.id)">
+    <mat-icon svgIcon="around" />
+    Show only what is around it
+  </button>
+</div>
+
+<section aria-labelledby="panel-connections">
+  <h3 id="panel-connections">Connections</h3>
+  @if (leftOut()) {
+    <p class="note">
+      {{ leftOut() }} of them are not on the map, so that it stays readable.
+      <button matButton type="button" (click)="bringAll.emit()">Put them on the map</button>
+    </p>
+  }
+  @for (group of groups(); track group.key) {
+    <h4>
+      {{ group.phrase }} <span class="count">{{ group.all.length }}</span>
+    </h4>
+    <ul class="links">
+      @for (item of group.shown; track item.node.id) {
+        <li>
+          <button type="button" class="link" (click)="walk.emit(item.node.id)">
+            <app-glyph [node]="item.node" />
+            <span>
+              <span class="name">{{ nameOf(item.node) }}</span>
+              @if (item.node.type !== 'crate') {
+                <span class="text" [class.path]="item.node.type === 'file'">{{
+                  item.node.title
+                }}</span>
+              }
+              @if (words(item.node) || item.note) {
+                <span class="aside">
+                  {{ words(item.node) }}{{ words(item.node) && item.note ? ', ' : ''
+                  }}{{ item.note }}
+                </span>
+              }
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+    @if (group.all.length > group.shown.length) {
+      <button matButton type="button" (click)="showAll(group.key)">
+        Show all {{ group.all.length }}
+      </button>
+    }
+  } @empty {
+    <p class="note">Nothing is connected to it yet.</p>
+  }
+</section>
+
+<section aria-labelledby="panel-way">
+  <h3 id="panel-way">Way to another node</h3>
+  <app-jump label="Find the way from here to" (picked)="findWay.emit($event.id)" />
+  @if (wayBusy()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Looking for a way" />
+  }
+  @if (way(); as found) {
+    @if (found.found) {
+      <ol class="way">
+        @for (step of steps(); track step.node.id) {
+          <li>
+            @if (step.by) {
+              <span class="by">{{ step.by }}</span>
+            }
+            <button type="button" class="link" (click)="walk.emit(step.node.id)">
+              <app-glyph [node]="step.node" />
+              <span>
+                <span class="name">{{ nameOf(step.node) }}</span>
+                <span class="text" [class.path]="step.node.type === 'file'">{{
+                  step.node.title
+                }}</span>
+              </span>
+            </button>
+          </li>
+        }
+      </ol>
+      <button matButton type="button" (click)="clearWay.emit()">Clear the way</button>
+    } @else {
+      <p class="note">
+        No way from {{ found.from }} to {{ found.to }}. A way does not lead through a crate, where
+        nearly everything meets.
+      </p>
+    }
+  }
+</section>
+
+<section aria-labelledby="panel-cli">
+  <h3 id="panel-cli">The same from the command line</h3>
+  <app-command-line [command]="command()" />
+</section>

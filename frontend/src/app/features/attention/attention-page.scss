@@ -1,0 +1,67 @@
+@use 'styles/tokens';
+
+:host {
+  @include tokens.page;
+  display: block;
+}
+
+.title-row {
+  @include tokens.title-row;
+}
+
+h1 {
+  @include tokens.page-title;
+}
+
+.filter-row {
+  @include tokens.filter-row;
+}
+
+.count-line {
+  @include tokens.count-line;
+}
+
+.message {
+  @include tokens.message;
+  max-width: 34rem;
+}
+
+h2 {
+  @include tokens.heading(var(--text-xl));
+}
+
+// The page keeps the left edge of the others, only its content is narrower
+section {
+  margin-top: 1.5rem;
+  max-width: 74rem;
+}
+
+.count {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.note {
+  margin: 0.4rem 0 0;
+  max-width: 46rem;
+}
+
+.items {
+  @include tokens.panel;
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.item {
+  padding: 0.6rem 1rem 0.8rem;
+
+  + .item {
+    border-top: 1px solid var(--rule);
+  }
+}
+
+.foot {
+  @include tokens.quiet;
+  margin-top: 1.5rem;
+}

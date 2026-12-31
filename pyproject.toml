@@ -1,0 +1,43 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+# Also when a file is named on the command line (the format list below)
+force-exclude = true
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, likely bugs, newer syntax
+select = ["E", "F", "W", "I", "B", "UP"]
+# Long lines are left to the formatter, which does not run on the older files yet (see below)
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+# `from a import b` and `import c` in one list, by module name: the order the code already has
+force-sort-within-sections = true
+combine-as-imports = true
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI reads these defaults once on purpose
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
+[tool.ruff.format]
+# Written before ruff came. They are linted, but not reformatted in passing: a format-only
+# commit for each is welcome, then take it off this list.
+exclude = [
+    "app/backup.py",
+    "app/importer.py",
+    "app/main.py",
+    "app/migrate.py",
+    "app/models.py",
+    "app/reports.py",
+    "app/schema.py",
+    "app/schemas.py",
+    "app/workflow.py",
+    "cli.py",
+    "tests/test_migrations.py",
+    "tests/test_tracker.py",
+    "tests/test_workflow.py",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

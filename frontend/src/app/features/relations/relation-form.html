@@ -1,0 +1,75 @@
+<h2 id="new-relation">Add a relation</h2>
+
+<div class="sides">
+  @for (item of sides; track item.side) {
+    <div class="side">
+      <app-jump [label]="item.label" [types]="['finding']" (picked)="take(item.side, $event)" />
+      <div aria-live="polite">
+        @if (picked()[item.side]; as finding) {
+          <app-finding-line
+            [number]="finding.number"
+            [status]="finding.status"
+            [title]="finding.title"
+          />
+        } @else {
+          <p class="none">None picked yet. Look for its number or a word of its title.</p>
+        }
+      </div>
+    </div>
+  }
+</div>
+<button
+  matButton="outlined"
+  type="button"
+  [disabled]="!picked().from && !picked().to"
+  (click)="swap()"
+>
+  <mat-icon svgIcon="swap" />
+  Swap the two findings
+</button>
+
+<h3 id="relation-kind">What the first is to the second</h3>
+<mat-radio-group
+  class="kinds"
+  aria-labelledby="relation-kind"
+  [value]="kind()"
+  (change)="kind.set($event.value)"
+>
+  @for (choice of choices(); track choice.kind) {
+    <mat-radio-button [value]="choice.kind">
+      <strong>{{ choice.phrase }}</strong>
+      <span class="meaning">{{ choice.meaning }}</span>
+    </mat-radio-button>
+  }
+</mat-radio-group>
+
+<mat-form-field appearance="outline" class="note">
+  <mat-label>Why</mat-label>
+  <input
+    #why
+    matInput
+    autocomplete="off"
+    [attr.maxlength]="noteLength"
+    [value]="note()"
+    (input)="note.set(why.value)"
+    (keydown.enter)="send()"
+  />
+  <mat-hint>What the one has to do with the other, in a sentence</mat-hint>
+  <mat-hint align="end">{{ note().length }} of {{ noteLength }}</mat-hint>
+</mat-form-field>
+
+<p class="state" aria-live="polite">
+  @if (missing()) {
+    {{ missing() }}
+  } @else if (there(); as same) {
+    This relation is there already{{ same.reason ? ', with the note “' + same.reason + '”' : '' }}.
+    Only its note will change.
+  }
+</p>
+
+<div class="actions">
+  <button matButton="filled" type="button" [disabled]="!!missing()" (click)="send()">
+    {{ there() ? 'Change the note' : 'Add the relation' }}
+  </button>
+  <button matButton type="button" (click)="closed.emit()">Cancel</button>
+</div>

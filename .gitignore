@@ -1,0 +1,20 @@
+# Data: never in the repository
+/mariadb_data/
+/backups/
+/data/
+
+# Python
+__pycache__/
+.pytest_cache/
+.benchmarks/
+.ruff_cache/
+
+# Build output of frontend/, served by the tracker at /app
+/static/app/
+
+# Worktrees for work in parallel
+/.worktrees/
+
+# Made from the database: data, not source
+/UNREAD_LEADS.md
+/TODO.md

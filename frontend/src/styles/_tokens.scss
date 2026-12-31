@@ -1,0 +1,194 @@
+// The look of the tracker, in one place.
+//
+// The findings are about a CAD kernel, so the picture comes from the bench where parts are laid
+// out: a steel plate painted with layout dye, lines scribed through it to the bright metal, a
+// brass tool that marks the spot, and the granite table all of it lies on.
+//
+//   plate   the map of relations. Deep dye blue, the same by day and by night.
+//   scribe  lines and marks on the plate: what is open is bright metal.
+//   brass   where you are: the chosen node, the current page, the keyboard focus.
+//   granite everything around the plate. Cool greys and ink, so that the plate is the only
+//           place with strong colour.
+//
+// Shape says what a thing is, colour says its state, size says how pressing it is.
+// Lettering is DIN (Bahnschrift), as on a drawing: sentence case, figures of one width.
+// A serif is for the long write-up of a finding only, a monospace for paths, commits and code.
+
+@use 'sass:string';
+
+$ui: string.unquote("Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui, sans-serif");
+$read: string.unquote("'Sitka Text', Sitka, Cambria, Georgia, serif");
+$code: string.unquote("'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace");
+
+@mixin vars {
+  --font-ui: #{$ui};
+  --font-read: #{$read};
+  --font-code: #{$code};
+
+  // The plate
+  --plate: #1a2f78;
+  --plate-deep: #12225c;
+  --scribe: #e8eeff;
+  --scribe-dim: #8c9bd6;
+  --brass: #f0bf5c;
+
+  // States, as marks on the plate
+  --mark-open: #e8eeff;
+  --mark-review: #6fd3f2;
+  --mark-partial: #f29b5c;
+  --mark-blocked: #ff6b57;
+  --mark-done: #5fd39a;
+  --mark-off: #7f8bb5;
+
+  // Granite and ink
+  --ground: light-dark(#eceef3, #0f1218);
+  --panel: light-dark(#ffffff, #161a22);
+  --panel-sunk: light-dark(#f5f6f9, #1c212b);
+  --rule: light-dark(#d3d8e2, #2b313d);
+  --ink: light-dark(#151a23, #e7eaf1);
+  --ink-soft: light-dark(#4c5566, #a2aabb);
+  --dye: light-dark(#273f97, #b8c4ff);
+  --on-dye: light-dark(#ffffff, #062680);
+  --brass-ink: light-dark(#7b5900, #f0bf5c);
+
+  // The same states, as ink on a panel
+  --state-open: light-dark(#273f97, #b8c4ff);
+  --state-review: light-dark(#006b84, #6fd3f2);
+  --state-partial: light-dark(#a04a00, #f29b5c);
+  --state-blocked: light-dark(#b3261e, #ff8a7a);
+  --state-done: light-dark(#1b6e45, #5fd39a);
+  --state-off: light-dark(#5d6577, #8f98ab);
+
+  // Steps of size (px): 12 13 14 16 18 21 28
+  --text-xs: 0.75rem;
+  --text-s: 0.8125rem;
+  --text-m: 0.875rem;
+  --text-read: 1rem;
+  --text-l: 1.125rem;
+  --text-xl: 1.3125rem;
+  --text-xxl: 1.75rem;
+
+  --radius: 6px;
+  --radius-s: 3px;
+  --bar-height: 52px;
+}
+
+// A heading in the narrower cut of the face, as the lettering of a drawing
+@mixin heading($size: var(--text-l)) {
+  font: 600 #{$size} / 1.2 var(--font-ui);
+  font-stretch: 87.5%;
+  letter-spacing: 0.005em;
+  margin: 0;
+}
+
+@mixin path-text {
+  font-family: var(--font-code);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+@mixin focus-ring {
+  outline: 2px solid var(--brass-ink);
+  outline-offset: 2px;
+}
+
+// The frame of a page, from the top down: `page` on the host, `title-row` with the `h1` and at
+// most one group of buttons, `intro`, `filter-row`, `count-line`, then the list.
+
+// A page that is a list or a text: its width, its room at the edges. Every page has the same
+// width, so that its left edge does not move from page to page. Where a text or a form should be
+// narrower, give a `max-width` to what is inside.
+@mixin page {
+  box-sizing: border-box;
+  margin-inline: auto;
+  max-width: 96rem;
+  padding: 1.25rem 1.25rem 3rem;
+}
+
+// The name of a page, once at its top
+@mixin page-title {
+  @include heading(var(--text-xxl));
+}
+
+// A line of small grey text: what a thing is, when it changed
+@mixin quiet {
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+}
+
+// The title with the actions of the page at the right. Set from the top, so that the title
+// stands at the same height with a button beside it and without one.
+@mixin title-row {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  justify-content: space-between;
+}
+
+// What the page is, in a sentence or two under the title
+@mixin intro {
+  color: var(--ink-soft);
+  margin: 0.35rem 0 0;
+  max-width: 46rem;
+}
+
+// The search field, the choices and the switches that narrow the list
+@mixin filter-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  margin: 1rem 0 0.75rem;
+}
+
+// How many there are. It keeps its line while they load
+@mixin count-line {
+  @include quiet;
+  margin: 0 0 0.35rem;
+  min-height: 1.45em;
+}
+
+// A panel that lies on the granite: a group of a list, a form
+@mixin panel {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-sizing: border-box;
+  padding: 0.8rem 1rem;
+}
+
+// Words in place of a list: that it is empty and what would fill it, or why it did not load.
+// Paragraphs first, then the buttons
+@mixin message {
+  @include panel;
+  margin-block: 0.75rem;
+  padding: 1rem 1.25rem;
+
+  p {
+    margin: 0 0 0.75rem;
+  }
+
+  p:last-child {
+    margin: 0;
+  }
+}
+
+// The cells of a Material table, on a class or `td` of the page itself: a row of several lines
+// reads from its top. The colours of tables are set for the whole app in `styles.scss`
+@mixin cell {
+  padding-block: 0.5rem;
+  vertical-align: top;
+
+  @media (max-width: 50rem) {
+    padding-inline: 0.5rem;
+  }
+}
+
+// Around a table that may be wider than the window. The element needs `role="region"`, a name
+// and `tabindex="0"`, so that it can be scrolled with the keyboard
+@mixin table-scroll {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow-x: auto;
+}

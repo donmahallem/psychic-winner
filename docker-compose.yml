@@ -1,0 +1,60 @@
+services:
+  mariadb:
+    image: mariadb:11
+    container_name: scx-findings-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: scx_findings
+      MARIADB_USER: scx
+      MARIADB_PASSWORD: scxpass
+      MARIADB_ROOT_PASSWORD: rootpass
+    volumes:
+      - ./mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  tracker:
+    # The image is built and checked apart from the tracker that runs, then swapped in:
+    # README.md, "Taking a change live".
+    build:
+      context: .
+      target: runtime
+    image: scx-findings-tracker:latest
+    container_name: scx-findings-tracker
+    restart: unless-stopped
+    # The tracker writes backups and nothing else: the rest of its file system is read-only,
+    # and it has no rights beyond those of its own user.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      DATABASE_URL: mysql+pymysql://scx:scxpass@mariadb:3306/scx_findings?charset=utf8mb4
+      FINDINGS_MD_DIR: /findings_md
+      LEGACY_SQLITE_PATH: /legacy_sqlite/findings.db
+      REPORTS_DIR: /reports
+      REPO_DIR: /repo
+      BACKUP_DIR: /backups
+    volumes:
+      - ./data:/legacy_sqlite:ro
+      - ../../solidcraft_scx_findings:/findings_md:ro
+      - ../target:/reports:ro
+      - ../repo:/repo:ro
+      # Written before every schema change
+      - ./backups:/backups

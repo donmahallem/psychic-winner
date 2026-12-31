@@ -1,0 +1,130 @@
+<header class="title-row">
+  <h1>Overlaps</h1>
+</header>
+<p class="intro">
+  Files that two or more findings touch, first those where the findings name the same lines. Work on
+  one of them can get in the way of the others.
+</p>
+
+<div class="filters" role="group" aria-label="Which files">
+  <app-search-field
+    class="search"
+    label="Part of the path"
+    [value]="file() ?? ''"
+    (changed)="go({ file: $event || null })"
+  />
+
+  <mat-button-toggle-group
+    hideSingleSelectionIndicator
+    aria-label="Which findings"
+    [value]="everything() ? 'all' : 'active'"
+    (change)="go({ status: $event.value === 'all' ? 'all' : null })"
+  >
+    <mat-button-toggle value="active">Unfinished</mat-button-toggle>
+    <mat-button-toggle value="all">All findings</mat-button-toggle>
+  </mat-button-toggle-group>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick">
+    <mat-label>Crate</mat-label>
+    <mat-select [value]="crate() ?? ''" (selectionChange)="go({ crate: $event.value || null })">
+      <mat-option value="">Any crate</mat-option>
+      @for (name of crates(); track name) {
+        <mat-option [value]="name">{{ name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-checkbox [checked]="onlyMeeting()" (change)="go({ meeting: $event.checked ? 1 : null })">
+    Only where lines meet
+  </mat-checkbox>
+</div>
+
+<p class="count" role="status">{{ count() }}</p>
+
+<app-load-state
+  what="the overlaps"
+  [loading]="groups.isLoading()"
+  [error]="groups.error()"
+  (again)="groups.reload()"
+/>
+
+@if (groups.hasValue()) {
+  @if (shown().length) {
+    <ul class="groups">
+      @for (item of shown(); track item.path) {
+        <li class="group">
+          <div class="head">
+            <h2>
+              <span class="folder">{{ item.folder }}</span><span class="name">{{ item.name }}</span>
+            </h2>
+            <app-map-link [id]="'file:' + item.path" />
+          </div>
+          <p class="what">
+            {{ item.findings.length }} findings,
+            @if (item.meets) {
+              <strong>some name the same lines</strong>
+            } @else {
+              no two name the same lines
+            }
+          </p>
+
+          <ul class="findings">
+            @for (finding of item.findings; track finding.number) {
+              <li>
+                <app-finding-line
+                  [number]="finding.number"
+                  [status]="finding.status"
+                  [title]="finding.title"
+                />
+                <p class="lines">
+                  @for (place of finding.places; track $index) {
+                    <span class="place" [class.meets]="place.meets">{{ place.text }}</span>
+                  }
+                  @if (finding.meets.length) {
+                    <span>same lines as {{ finding.meets.join(', ') }}</span>
+                  }
+                  @if (finding.pr; as pr) {
+                    <span>pull request <app-pull-link [number]="pr" map /></span>
+                  }
+                </p>
+                @if (item.range) {
+                  <div class="strip" aria-hidden="true">
+                    @for (place of finding.places; track $index) {
+                      <span
+                        class="mark"
+                        [class.meets]="place.meets"
+                        [class.whole]="place.from === null"
+                        [style.inset-inline-start]="'min(' + place.start + '%, 100% - 3px)'"
+                        [style.width.%]="place.width"
+                      ></span>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+          @if (item.range; as range) {
+            <p class="scale" aria-hidden="true">
+              <span>L{{ range.from }}</span>
+              <span>L{{ range.to }}</span>
+            </p>
+          }
+        </li>
+      }
+    </ul>
+  } @else if (narrowed()) {
+    <div class="message">
+      <p>
+        No contested file matches these choices. Take another crate, a shorter part of the path, or
+        all findings.
+      </p>
+    </div>
+  } @else {
+    <div class="message">
+      <p>
+        No file is touched by two findings. One shows up here as soon as a second finding names it
+        under its files.
+      </p>
+    </div>
+  }
+}

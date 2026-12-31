@@ -1,0 +1,106 @@
+@use 'styles/tokens';
+
+:host {
+  @include tokens.page;
+  display: block;
+}
+
+.title-row {
+  @include tokens.title-row;
+}
+
+h1 {
+  @include tokens.page-title;
+}
+
+.intro {
+  @include tokens.intro;
+}
+
+.filters {
+  @include tokens.filter-row;
+}
+
+.search {
+  width: min(18rem, 100%);
+}
+
+.pick {
+  width: min(15rem, 100%);
+}
+
+.count {
+  @include tokens.count-line;
+}
+
+.message {
+  @include tokens.message;
+}
+
+.quiet {
+  @include tokens.quiet;
+}
+
+.scroll {
+  @include tokens.table-scroll;
+}
+
+// The widths stand in the head of the table and not in what the rows hold: a long title is cut,
+// and what is left over goes to the reason
+table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.mat-column-from,
+.mat-column-to {
+  width: 18%;
+}
+
+.mat-column-kind,
+.mat-column-entered {
+  width: 8.5rem;
+}
+
+.mat-column-remove {
+  width: 9rem;
+}
+
+.cell {
+  @include tokens.cell;
+}
+
+.kind {
+  font-weight: 600;
+}
+
+.why {
+  overflow-wrap: anywhere;
+}
+
+// One cell for the whole relation: the two findings beside each other with the kind between them,
+// and under each other where there is no room for that
+.pair {
+  align-items: baseline;
+  display: grid;
+  gap: 0.25rem 1rem;
+  grid-template-columns: 1fr 7rem 1fr;
+}
+
+p.why {
+  margin: 0.35rem 0 0;
+}
+
+.foot {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  justify-content: space-between;
+}
+
+@media (max-width: 50rem) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}

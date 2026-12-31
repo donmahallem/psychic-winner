@@ -1,0 +1,238 @@
+<header class="title-row">
+  <h1>Relations</h1>
+  <button
+    #opener
+    matButton="filled"
+    type="button"
+    [attr.aria-expanded]="adding()"
+    (click)="adding.set(!adding())"
+  >
+    <mat-icon svgIcon="plus" />
+    Add a relation
+  </button>
+</header>
+<p class="intro">
+  What findings have to do with each other, as somebody entered it. Read it from the first finding
+  to the second, such as “F198 depends on F197”.
+</p>
+
+@if (adding()) {
+  <app-relation-form
+    role="region"
+    aria-labelledby="new-relation"
+    [relations]="all()"
+    (saved)="added(opener)"
+    (closed)="close(opener)"
+  />
+}
+
+<div class="filters" role="group" aria-label="Which relations">
+  <app-search-field
+    class="search"
+    label="Number of a finding, or a word"
+    [value]="q() ?? ''"
+    (changed)="go({ q: $event || null })"
+  />
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick">
+    <mat-label>Kind</mat-label>
+    <mat-select [value]="chosenKind() ?? ''" (selectionChange)="go({ kind: $event.value || null })">
+      <mat-option value="">Any kind</mat-option>
+      @for (item of kinds(); track item.kind) {
+        <mat-option [value]="item.kind">{{ item.phrase }} ({{ item.count }})</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  @if (tight()) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick">
+      <mat-label>Order</mat-label>
+      <mat-select [value]="orderKey()" (selectionChange)="setOrder($event.value)">
+        @for (item of orders; track item.key) {
+          <mat-option [value]="item.key">{{ item.words }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+</div>
+
+<p #countLine class="count" role="status" tabindex="-1">{{ count() }}</p>
+
+<app-load-state
+  what="the relations"
+  [loading]="list.isLoading()"
+  [error]="list.error()"
+  (again)="list.reload()"
+/>
+
+<ng-template #removeButton let-row>
+  <button
+    matButton
+    type="button"
+    [attr.aria-label]="'Remove the relation: ' + words(row)"
+    (click)="remove(row)"
+  >
+    <mat-icon svgIcon="remove" />
+    Remove
+  </button>
+</ng-template>
+
+@if (list.hasValue()) {
+  @if (rows().length) {
+    <div class="scroll" role="region" aria-label="Table of relations" tabindex="0">
+      <table
+        mat-table
+        matSort
+        matSortDisableClear
+        aria-label="Relations between findings"
+        [dataSource]="rows()"
+        [trackBy]="byId"
+        [matSortActive]="order().sort"
+        [matSortDirection]="order().dir"
+        (matSortChange)="setSort($event)"
+      >
+        <ng-container matColumnDef="from">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by the number of the first finding"
+            [start]="usualDir.from"
+          >
+            First finding
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell">
+            <app-finding-line
+              [number]="row.from_id"
+              [status]="row.from_status"
+              [title]="row.from_title"
+              [lines]="2"
+              below
+            />
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="kind">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by kind of relation"
+            [start]="usualDir.kind"
+          >
+            Relation
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell kind">{{ phrase(row) }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="to">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by the number of the second finding"
+            [start]="usualDir.to"
+          >
+            Second finding
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell">
+            <app-finding-line
+              [number]="row.to_id"
+              [status]="row.to_status"
+              [title]="row.to_title"
+              [lines]="2"
+              below
+            />
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="note">
+          <th *matHeaderCellDef mat-header-cell>Why</th>
+          <td *matCellDef="let row" mat-cell class="cell why">
+            @if (row.reason) {
+              {{ row.reason }}
+            } @else {
+              <span class="quiet">None</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="entered">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by the time it was entered"
+            [start]="usualDir.entered"
+          >
+            Entered
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell"><app-when [time]="row.created_at" /></td>
+        </ng-container>
+
+        <ng-container matColumnDef="remove">
+          <th *matHeaderCellDef mat-header-cell>Change</th>
+          <td *matCellDef="let row" mat-cell class="cell">
+            <ng-container
+              [ngTemplateOutlet]="removeButton"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
+          </td>
+        </ng-container>
+
+        <!-- The whole relation in one cell, for a window that is too narrow for the columns -->
+        <ng-container matColumnDef="relation">
+          <th *matHeaderCellDef mat-header-cell>Relation</th>
+          <td *matCellDef="let row" mat-cell class="cell">
+            <div class="pair">
+              <app-finding-line
+                [number]="row.from_id"
+                [status]="row.from_status"
+                [title]="row.from_title"
+                [lines]="2"
+                below
+              />
+              <span class="kind">{{ phrase(row) }}</span>
+              <app-finding-line
+                [number]="row.to_id"
+                [status]="row.to_status"
+                [title]="row.to_title"
+                [lines]="2"
+                below
+              />
+            </div>
+            <p class="why">
+              <span class="quiet">Why:</span>
+              @if (row.reason) {
+                {{ row.reason }}
+              } @else {
+                <span class="quiet"> None</span>
+              }
+            </p>
+            <div class="foot">
+              <span class="quiet">Entered <app-when [time]="row.created_at" /></span>
+              <ng-container
+                [ngTemplateOutlet]="removeButton"
+                [ngTemplateOutletContext]="{ $implicit: row }"
+              />
+            </div>
+          </td>
+        </ng-container>
+
+        <tr *matHeaderRowDef="columns()" mat-header-row></tr>
+        <tr *matRowDef="let row; columns: columns()" mat-row></tr>
+      </table>
+    </div>
+  } @else if (all().length) {
+    <div class="message">
+      <p>No relation matches these choices. Try another number or word, or any kind.</p>
+    </div>
+  } @else {
+    <div class="message">
+      <p>
+        No relations yet. “Add a relation” above enters the first one, and so does a finding that is
+        filed with what it was found during.
+      </p>
+    </div>
+  }
+}

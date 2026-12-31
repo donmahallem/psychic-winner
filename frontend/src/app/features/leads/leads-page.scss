@@ -1,0 +1,203 @@
+@use 'styles/tokens';
+
+:host {
+  display: block;
+  @include tokens.page;
+}
+
+.head {
+  @include tokens.title-row;
+}
+
+h1 {
+  @include tokens.page-title;
+}
+
+.intro {
+  @include tokens.intro;
+}
+
+// The search has a hint under it, so the fields stand in line at their top
+.filters {
+  @include tokens.filter-row;
+  align-items: flex-start;
+}
+
+.search {
+  flex: 1 1 16rem;
+  max-width: 26rem;
+}
+
+.pick {
+  flex: 0 1 11rem;
+
+  &.wide {
+    flex-basis: 14rem;
+  }
+}
+
+.states {
+  margin-block-start: 0.35rem;
+}
+
+.panel {
+  display: block;
+  margin-block: 1rem;
+}
+
+.result {
+  align-items: center;
+  border-inline-start: 3px solid var(--state-done);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.5rem;
+  padding-inline-start: 0.75rem;
+}
+
+// Stays in sight while the list scrolls under it, so that the actions are at hand
+.bar {
+  align-items: center;
+  background: var(--ground);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  min-height: 3rem;
+  padding-block: 0.35rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.count {
+  @include tokens.count-line;
+  margin: 0;
+}
+
+.said {
+  font-weight: 600;
+}
+
+.progress {
+  inset: auto 0 0;
+  position: absolute;
+}
+
+.scroll {
+  @include tokens.table-scroll;
+}
+
+table {
+  width: 100%;
+}
+
+.cell {
+  @include tokens.cell;
+}
+
+// All the room that the short columns leave
+.main {
+  min-width: 11rem;
+  width: 100%;
+}
+
+// The box is higher than a line of text: this puts it level with the title
+.tick {
+  display: block;
+  margin-block: -0.25rem;
+}
+
+.number {
+  font-weight: 600;
+  line-height: 1.5rem;
+  white-space: nowrap;
+}
+
+.title {
+  align-items: flex-start;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 0.35rem;
+  margin: 0;
+  max-width: 60rem;
+  padding: 0;
+  text-align: start;
+
+  > span {
+    line-height: 1.5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  mat-icon {
+    color: var(--ink-soft);
+    flex: none;
+    transform: rotate(-90deg);
+  }
+
+  &[aria-expanded='true'] mat-icon {
+    transform: none;
+  }
+
+  &:hover > span {
+    text-decoration: underline;
+  }
+}
+
+.under {
+  @include tokens.quiet;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  max-width: 60rem;
+  padding-inline-start: 1.85rem;
+}
+
+.path {
+  @include tokens.path-text;
+}
+
+.source {
+  overflow-wrap: anywhere;
+}
+
+.meets {
+  color: var(--state-partial);
+}
+
+.led-to {
+  margin-inline-start: 0.4rem;
+}
+
+.open td:first-child {
+  box-shadow: inset 3px 0 0 var(--brass-ink);
+}
+
+.detail td {
+  padding-inline-start: 3rem;
+}
+
+.closed {
+  display: none;
+}
+
+.message {
+  @include tokens.message;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 60rem) {
+  .detail td {
+    padding-inline-start: 1rem;
+  }
+}

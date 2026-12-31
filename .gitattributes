@@ -1,0 +1,5 @@
+# The code runs in Linux containers: keep LF whatever the checkout settings are
+* text=auto eol=lf
+*.ico binary
+*.png binary
+*.db binary

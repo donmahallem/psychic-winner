@@ -1,0 +1,152 @@
+# Checks for every push and pull request, as a graph of small jobs:
+#
+#   api-lint ──> api-test ──┐
+#                           ├──> image
+#   web-lint ─┬─> web-test ─┤
+#             └─> web-build ┘
+#
+# A lint failure stops its side early; the image is built only when everything before it passed.
+# The image build is the one the tracker is deployed with: its stages run the same checks again
+# on the pinned base images.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "24"
+
+jobs:
+  api-lint:
+    name: API lint and format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements/*.lock
+      - name: Install the pinned packages
+        run: |
+          pip install --require-hashes --no-deps --only-binary :all: -r requirements/run.lock
+          pip install --require-hashes --no-deps --only-binary :all: -r requirements/dev.lock
+      - name: ruff check
+        run: ruff check app tests tools cli.py
+      - name: ruff format --check
+        run: ruff format --check app tests tools cli.py
+
+  api-test:
+    name: API tests
+    needs: api-lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements/*.lock
+      - name: Install the pinned packages
+        run: |
+          pip install --require-hashes --no-deps --only-binary :all: -r requirements/run.lock
+          pip install --require-hashes --no-deps --only-binary :all: -r requirements/dev.lock
+      - name: pytest
+        env:
+          # The tests bring their own database; this is only where the module's default one may lie
+          DATABASE_URL: sqlite:///${{ runner.temp }}/findings.db
+        run: python -m pytest -q
+
+  web-lint:
+    name: Web app lint and format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: prettier
+        run: npm run format:check
+      - name: eslint
+        run: npm run lint
+
+  web-test:
+    name: Web app unit tests
+    needs: web-lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: vitest
+        run: npm run test
+
+  web-build:
+    name: Web app build
+    needs: web-lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Production build
+        run: npm run build
+      - name: Keep the built app
+        uses: actions/upload-artifact@v5
+        with:
+          name: web-app
+          path: static/app
+          if-no-files-found: error
+          retention-days: 7
+
+  image:
+    name: Docker image
+    needs: [api-test, web-test, web-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build all stages
+        run: docker build --build-arg REVISION="${GITHUB_SHA}" --tag findings-tracker:ci .
+      - name: The image starts and has no pip
+        run: |
+          docker run --rm --entrypoint python findings-tracker:ci -c "import app.main; print('imports')"
+          if docker run --rm --entrypoint python findings-tracker:ci -m pip --version; then
+            echo "pip is in the image that runs" && exit 1
+          fi

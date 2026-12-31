@@ -1,0 +1,152 @@
+@use 'styles/tokens';
+
+// As the map: the tools on top, the plate below as high as the window, the facts beside it
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+}
+
+// While one browses, the page is a list and scrolls as one
+:host(.browsing) {
+  height: auto;
+  min-height: 100%;
+}
+
+.tools,
+.choices {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.tools {
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+  flex: none;
+  padding: 0.5rem 0.75rem;
+}
+
+.search {
+  flex: 1 1 15rem;
+  max-width: 26rem;
+  min-width: 0;
+}
+
+.about {
+  @include tokens.quiet;
+  align-items: baseline;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.25rem;
+  min-height: 1.45em;
+  padding: 0.35rem 0.75rem;
+}
+
+.stale {
+  color: var(--state-partial);
+}
+
+.message {
+  @include tokens.message;
+  margin: 1rem 1.25rem;
+  max-width: 46rem;
+
+  h2 {
+    @include tokens.heading;
+    margin-bottom: 0.35rem;
+  }
+}
+
+.candidates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  button {
+    background: none;
+    border: 0;
+    border-radius: var(--radius-s);
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    margin-inline: -0.4rem;
+    padding: 0.4rem;
+    text-align: start;
+    width: calc(100% + 0.8rem);
+
+    &:hover {
+      background: var(--panel-sunk);
+    }
+  }
+}
+
+app-load-state {
+  flex: none;
+}
+
+.body {
+  border-top: 1px solid var(--rule);
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+}
+
+.picture {
+  flex: 1 1 0;
+  min-height: 16rem;
+}
+
+.empty {
+  background: var(--panel-sunk);
+  border-bottom: 1px solid var(--rule);
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+}
+
+.side {
+  background: var(--panel);
+  border-inline-start: 1px solid var(--rule);
+  overflow: auto;
+  position: relative;
+}
+
+// Too narrow for both: the facts stand below, and the page scrolls as one
+@media (max-width: 60rem) {
+  :host {
+    height: auto;
+    min-height: 100%;
+  }
+
+  .body {
+    display: block;
+    flex: none;
+  }
+
+  .main {
+    overflow: visible;
+  }
+
+  .picture {
+    flex: none;
+    height: min(34rem, 60dvh);
+  }
+
+  .side {
+    border-block-start: 1px solid var(--rule);
+    border-inline-start: 0;
+  }
+}

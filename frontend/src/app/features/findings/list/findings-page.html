@@ -1,0 +1,345 @@
+<header class="head">
+  <h1>Findings</h1>
+  <a matButton="filled" routerLink="/findings/new">
+    <mat-icon svgIcon="plus" />
+    New finding
+  </a>
+</header>
+<p class="intro">
+  What was found in scx and is worth working on.
+  @if (counts(); as all) {
+    {{ all.total_findings }} in all, <a routerLink="/leads">{{ all.new_leads }} new leads</a>,
+    <a routerLink="/overlaps">{{ all.overlapping_files }} files shared by findings</a>.
+    @if (all.repo_head) {
+      Main is at <code>{{ all.repo_head }}</code>.
+    }
+  }
+</p>
+@if (stats.error()) {
+  <app-load-state what="the counts" [error]="stats.error()" (again)="stats.reload()" />
+}
+
+<div class="filters" role="group" aria-label="Which findings the list shows">
+  <app-search-field
+    class="search"
+    label="Search number, text, tag, file or crate"
+    [value]="view().q"
+    (changed)="go({ q: $event })"
+  />
+
+  @for (filter of filters(); track filter.label) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick">
+      <mat-label>{{ filter.label }}</mat-label>
+      <mat-select
+        multiple
+        [value]="filter.chosen"
+        (selectionChange)="go(filter.change($event.value))"
+      >
+        <mat-select-trigger>{{ filter.chosen.join(', ') }}</mat-select-trigger>
+        <mat-optgroup [label]="filter.about">
+          @for (option of filter.options; track option.value) {
+            <mat-option [value]="option.value">
+              {{ option.value }}
+              @if (option.count !== null) {
+                <span class="number">{{ option.count }}</span>
+              }
+            </mat-option>
+          }
+        </mat-optgroup>
+      </mat-select>
+    </mat-form-field>
+  }
+
+  @if (room() !== 'wide') {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick">
+      <mat-label>Order</mat-label>
+      <mat-select [value]="order()" (selectionChange)="setOrder($event.value)">
+        @for (item of orders; track item.key) {
+          <mat-option [value]="item.key">{{ item.words }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+
+  <mat-checkbox [checked]="view().unblocked" (change)="go({ unblocked: $event.checked })">
+    Waits for nothing
+  </mat-checkbox>
+  <mat-checkbox [checked]="view().stale" (change)="go({ stale: $event.checked })">
+    Files changed since checked
+  </mat-checkbox>
+</div>
+
+<div class="filters" role="group" aria-label="The states that the list shows">
+  <mat-button-toggle-group
+    hideSingleSelectionIndicator
+    aria-label="Which findings"
+    [value]="preset()"
+    (change)="setPreset($event.value)"
+  >
+    <mat-button-toggle value="unfinished">Unfinished</mat-button-toggle>
+    <mat-button-toggle value="all">All findings</mat-button-toggle>
+  </mat-button-toggle-group>
+
+  <mat-chip-listbox
+    multiple
+    aria-label="States, with the number of all findings in each"
+    (change)="setStates($event.value)"
+  >
+    @for (item of states(); track item.status) {
+      <mat-chip-option [value]="item.status" [selected]="item.chosen">
+        <app-glyph kind="finding" [as]="item.state" />
+        {{ item.words }}
+        @if (item.count !== null) {
+          <span class="number">{{ item.count }}</span>
+        }
+      </mat-chip-option>
+    }
+  </mat-chip-listbox>
+
+  @if (narrowed()) {
+    <button matButton type="button" (click)="clear()">Clear the filters</button>
+  }
+</div>
+
+<p #countLine class="count-line" role="status" tabindex="-1">{{ range() }}</p>
+
+<app-load-state
+  what="the findings"
+  [loading]="list.isLoading()"
+  [error]="list.error()"
+  (again)="list.reload()"
+/>
+
+<ng-template #pullList let-pulls>
+  <ul class="pull-list">
+    @for (item of pulls; track item.pull.number) {
+      <li>
+        @if (item.role) {
+          <span class="quiet">{{ item.role }}</span>
+        }
+        <app-pull-link [number]="item.pull.number" [pull]="item.pull" [title]="item.pull.title" />
+      </li>
+    }
+  </ul>
+</ng-template>
+
+@if (!list.error()) {
+  @if (rows().length) {
+    <div
+      class="table-scroll"
+      role="region"
+      aria-label="Table of the findings"
+      tabindex="0"
+      [attr.aria-busy]="list.isLoading()"
+    >
+      <table
+        mat-table
+        matSort
+        matSortDisableClear
+        aria-label="Findings"
+        [dataSource]="rows()"
+        [trackBy]="numberOf"
+        [matSortActive]="view().sort"
+        [matSortDirection]="view().dir"
+        (matSortChange)="setSort($event)"
+      >
+        <ng-container matColumnDef="id">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by number"
+            [start]="usualDir.id"
+          >
+            Number
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell">
+            <app-ref [id]="row.id" [state]="row.state" />
+            @if (row.legacy) {
+              <div class="quiet">{{ row.legacy }}</div>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="heat">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by heat"
+            [start]="usualDir.heat"
+          >
+            Heat
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell heat">{{ row.heat }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by state"
+            [start]="usualDir.status"
+          >
+            State
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell standing">
+            <app-finding-standing [row]="row" />
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="severity">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by severity"
+            [start]="usualDir.severity"
+          >
+            Severity
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell">{{ row.severity }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="title">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by title"
+            [start]="usualDir.title"
+          >
+            Title
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell title">
+            <!-- The number is the same link: one stop for the keyboard in each row is enough. -->
+            <a class="name" tabindex="-1" [routerLink]="['/findings', row.number]">{{
+              row.title
+            }}</a>
+            @if (room() === 'narrow') {
+              <app-finding-standing [row]="row" />
+            }
+            @if (room() !== 'wide') {
+              <p class="quiet">
+                @if (room() === 'narrow') {
+                  Heat {{ row.heat }},
+                }
+                {{ row.severity }}, {{ row.filesWords }}, changed <app-when [time]="row.updated" />
+              </p>
+            }
+            @if (row.left) {
+              <p class="quiet">Left: {{ row.left }}</p>
+            }
+            @if (row.clashes.length) {
+              <p class="quiet">
+                Open pull requests change its files:
+                @for (number of row.clashes; track number) {
+                  <app-pull-link [number]="number" />{{ $last ? ' ' : ', ' }}
+                }
+                @if (row.moreClashes) {
+                  and {{ row.moreClashes }} more
+                }
+              </p>
+            }
+            @if (row.filesChanged) {
+              <p class="quiet">Its files changed since it was checked.</p>
+            }
+            @if (row.tags.length || row.crates.length) {
+              <p class="labels">
+                @for (tag of row.tags; track tag) {
+                  <span class="tag">{{ tag }}</span>
+                }
+                @for (crate of row.crates; track crate) {
+                  <code>{{ crate }}</code>
+                }
+              </p>
+            }
+            @if (room() === 'narrow' && row.pulls.length) {
+              <ng-container *ngTemplateOutlet="pullList; context: { $implicit: row.pulls }" />
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="files">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by number of files"
+            [start]="usualDir.files"
+          >
+            Files
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell">{{ row.files }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="pulls">
+          <th *matHeaderCellDef mat-header-cell>Pull requests</th>
+          <td *matCellDef="let row" mat-cell class="cell pulls">
+            @if (row.pulls.length) {
+              <ng-container *ngTemplateOutlet="pullList; context: { $implicit: row.pulls }" />
+            } @else {
+              <span class="quiet">None</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="updated">
+          <th
+            *matHeaderCellDef
+            mat-header-cell
+            mat-sort-header
+            sortActionDescription="Sort by the time of the last change"
+            [start]="usualDir.updated"
+          >
+            Changed
+          </th>
+          <td *matCellDef="let row" mat-cell class="cell"><app-when [time]="row.updated" /></td>
+        </ng-container>
+
+        <ng-container matColumnDef="map">
+          <th *matHeaderCellDef mat-header-cell>Map</th>
+          <td *matCellDef="let row" mat-cell class="cell map">
+            <app-map-link [id]="row.id" />
+          </td>
+        </ng-container>
+
+        <tr *matHeaderRowDef="columns()" mat-header-row></tr>
+        <tr *matRowDef="let row; columns: columns()" mat-row></tr>
+      </table>
+    </div>
+
+    <mat-paginator
+      aria-label="Pages of the list of findings"
+      showFirstLastButtons
+      [length]="held()?.total ?? 0"
+      [pageIndex]="view().window.index"
+      [pageSize]="view().window.size"
+      [pageSizeOptions]="pageSizes"
+      (page)="turn($event)"
+    />
+  } @else if (held(); as nothing) {
+    @if (!list.isLoading()) {
+      <div class="message">
+        @if (nothing.total) {
+          <p>The list is not that long any more: this page of it is empty.</p>
+          <button matButton="filled" type="button" (click)="firstPage()">
+            Go to the first page
+          </button>
+        } @else if (loosenings().length) {
+          <p>No finding matches all of these choices. Loosen one of them:</p>
+          <div class="loosen">
+            @for (item of loosenings(); track item.words) {
+              <button matButton="outlined" type="button" (click)="go(item.change)">
+                {{ item.words }}
+              </button>
+            }
+          </div>
+        } @else {
+          <p>There are no findings yet. Write the first one with “New finding”.</p>
+        }
+      </div>
+    }
+  }
+}

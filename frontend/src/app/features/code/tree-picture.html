@@ -1,0 +1,111 @@
+<div class="view" role="group" aria-label="The view">
+  @if (beyond(); as where) {
+    <p class="beyond">More {{ where }}. Drag the picture to see it.</p>
+  }
+  <button
+    matIconButton
+    type="button"
+    aria-label="Go closer"
+    matTooltip="Closer"
+    (click)="zoom(1.25)"
+  >
+    <mat-icon svgIcon="plus" />
+  </button>
+  <button
+    matIconButton
+    type="button"
+    aria-label="Go further away"
+    matTooltip="Further away"
+    (click)="zoom(0.8)"
+  >
+    <mat-icon svgIcon="minus" />
+  </button>
+  <button matButton type="button" (click)="fit()">Fit</button>
+</div>
+
+<svg #drawing class="drawing" [attr.viewBox]="viewBox()">
+  <g aria-hidden="true">
+    @for (bow of picture().bows; track bow.key) {
+      <path class="bow" [attr.d]="bow.path" [attr.data-via]="bow.via" />
+    }
+    <!-- What makes a line double, on top of all of them: they share the way down -->
+    @for (bow of doubles(); track bow.key) {
+      <path class="between" [attr.d]="bow.path" />
+    }
+    <!-- Once more on top: many lines lie on one another -->
+    @for (bow of litBows(); track bow.key) {
+      <path class="bow lit" [attr.d]="bow.path" [attr.data-via]="bow.via" />
+    }
+    @for (bow of litDoubles(); track bow.key) {
+      <path class="between" [attr.d]="bow.path" />
+    }
+  </g>
+  <g role="tree" [attr.aria-label]="name()">
+    @for (node of marks(); track node.key) {
+      <g
+        role="treeitem"
+        class="node"
+        [attr.data-key]="node.key"
+        [attr.data-home]="node.home"
+        [attr.data-change]="node.change"
+        [attr.transform]="node.place"
+        [attr.aria-label]="node.spoken"
+        [attr.aria-level]="node.level"
+        [attr.aria-selected]="node.key === chosen()"
+        [attr.tabindex]="node.key === stop() ? 0 : -1"
+        [class.chosen]="node.key === chosen()"
+        [class.lit]="lit().has(node.key)"
+      >
+        <!--
+          The label begins with the texts drawn here, in this order. The spaces between them are
+          not drawn, but keep their words apart for whatever reads the text of the whole.
+        -->
+        <svg:title aria-hidden="true">{{ node.hint }}</svg:title>
+        <rect
+          class="frame"
+          rx="3"
+          [attr.x]="-size.width / 2"
+          [attr.y]="-size.height / 2"
+          [attr.width]="size.width"
+          [attr.height]="node.height"
+        />
+        <path class="mark" [attr.d]="node.mark" [attr.transform]="markPlace" />
+        @if (node.change) {
+          <path class="change" [attr.d]="node.changePath" [attr.transform]="changePlace" />
+        }
+        <text class="name" [attr.x]="textStart" y="-3">{{ node.name }}</text>
+        &ngsp;
+        <text class="place" aria-hidden="true" [attr.x]="textStart" y="12">{{ node.under }}</text>
+        @if (node.alike) {
+          &ngsp;
+          <text class="alike" aria-hidden="true" [attr.x]="textStart" y="26">{{ node.alike }}</text>
+        }
+        @if (node.marked) {
+          &ngsp;
+          <path class="bars" [attr.d]="bars" [attr.transform]="node.barsPlace" />
+          <text class="marked" aria-hidden="true" text-anchor="end" [attr.x]="textEnd" y="-3">
+            {{ node.marked }}
+          </text>
+        }
+        @for (cut of node.beside; track cut.side) {
+          &ngsp;
+          <text
+            class="more"
+            aria-hidden="true"
+            [attr.y]="cut.y"
+            [attr.x]="cut.x"
+            [attr.text-anchor]="cut.anchor"
+          >
+            {{ cut.words }}
+          </text>
+        }
+        @if (node.more) {
+          &ngsp;
+          <text class="more" aria-hidden="true" text-anchor="end" [attr.x]="textEnd" y="12">
+            {{ node.more }}
+          </text>
+        }
+      </g>
+    }
+  </g>
+</svg>

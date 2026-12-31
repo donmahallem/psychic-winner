@@ -1,0 +1,103 @@
+<header class="title-row">
+  <h1>Bundles</h1>
+</header>
+<p class="intro">
+  A bundle is a finding with others put under it by hand, to be fixed together in one pull request.
+  In each bundle the hottest unfinished finding stands first.
+</p>
+
+<div class="filters" role="group" aria-label="Which bundles">
+  <mat-button-toggle-group
+    hideSingleSelectionIndicator
+    aria-label="Which findings"
+    [value]="everything() ? 'all' : 'active'"
+    (change)="go({ status: $event.value === 'all' ? 'all' : null })"
+  >
+    <mat-button-toggle value="active">Unfinished</mat-button-toggle>
+    <mat-button-toggle value="all">All findings</mat-button-toggle>
+  </mat-button-toggle-group>
+
+  <mat-checkbox [checked]="withAlone()" (change)="go({ alone: $event.checked ? 1 : null })">
+    Also findings in no bundle
+  </mat-checkbox>
+</div>
+
+<p class="count" role="status">{{ count() }}</p>
+
+<app-load-state
+  what="the bundles"
+  [loading]="roots.isLoading()"
+  [error]="roots.error()"
+  (again)="roots.reload()"
+/>
+
+@if (roots.hasValue()) {
+  @if (view().bundles.length) {
+    <ul class="groups">
+      @for (bundle of view().bundles; track bundle.head.number) {
+        <li class="group">
+          <div class="head">
+            <h2>Bundle of F{{ bundle.head.number }}</h2>
+            <a
+              matButton="outlined"
+              routerLink="/map"
+              [queryParams]="{
+                around: 'F' + bundle.head.number,
+                depth: 1,
+                at: 'F' + bundle.head.number,
+              }"
+              [attr.aria-label]="'Show on the map: the bundle of F' + bundle.head.number"
+              >Show on the map</a
+            >
+          </div>
+          <div class="facts">
+            <span>{{ bundle.finished }} of {{ bundle.total }} findings finished</span>
+            <mat-progress-bar
+              mode="determinate"
+              [value]="(bundle.finished / bundle.total) * 100"
+              [attr.aria-label]="'Finished part of the bundle of F' + bundle.head.number"
+            />
+            <span>
+              @if (bundle.crates.length) {
+                Shared {{ bundle.crates.length === 1 ? 'crate' : 'crates' }}:
+                {{ bundle.crates.join(', ') }}
+              } @else {
+                No crate in common
+              }
+            </span>
+          </div>
+          <app-member-line [member]="bundle.head" />
+          <ol class="under" [attr.aria-label]="'Under F' + bundle.head.number">
+            @for (member of bundle.under; track member.number) {
+              <li [style.margin-inline-start.rem]="(member.depth - 1) * 1.4">
+                <app-member-line [member]="member" />
+              </li>
+            }
+          </ol>
+        </li>
+      }
+    </ul>
+  } @else {
+    <div class="message">
+      <p>
+        {{ everything() ? 'There is no bundle yet.' : 'There is no unfinished bundle.' }}
+        One is made on the page of a finding, with “Bundle findings”, or from the command line. This
+        puts F156 and F159 under F154:
+      </p>
+      <app-command-line command="python cli.py bundle 154 156 159" />
+    </div>
+  }
+
+  @if (withAlone()) {
+    <h2 class="alone-title">In no bundle</h2>
+    @if (view().alone.length) {
+      <ul class="group alone">
+        @for (member of view().alone; track member.number) {
+          <li><app-member-line [member]="member" /></li>
+        }
+      </ul>
+    } @else {
+      <div class="message"><p>Every finding shown here is in a bundle.</p></div>
+    }
+  }
+}

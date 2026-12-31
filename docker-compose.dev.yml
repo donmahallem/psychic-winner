@@ -1,0 +1,121 @@
+# A development copy of the tracker: its own project, containers, database, port and volumes.
+# Nothing here touches the live tracker of docker-compose.yml.
+#
+#   docker compose -f docker-compose.dev.yml up -d api          the copy, on http://127.0.0.1:8091
+#   docker compose -f docker-compose.dev.yml run --rm py  sh tools/check-api.sh
+#   docker compose -f docker-compose.dev.yml run --rm web npm run check
+#   docker compose -f docker-compose.dev.yml run --rm browser          browser checks of the build
+#
+# README.md, "Working on the tracker", has the rest.
+name: scx-tracker-dev
+
+services:
+  db:
+    image: mariadb:11
+    container_name: scx-tracker-dev-db
+    environment:
+      MARIADB_DATABASE: scx_findings
+      MARIADB_USER: scx
+      MARIADB_PASSWORD: scxpass
+      MARIADB_ROOT_PASSWORD: rootpass
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    # The `dev` stage of the Dockerfile: the packages of the live image, plus pytest and ruff
+    build:
+      context: .
+      target: dev
+    image: scx-findings-tracker-dev:latest
+    container_name: scx-tracker-dev-api
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8091:8090"
+    environment:
+      <<: &api-env
+        DATABASE_URL: mysql+pymysql://scx:scxpass@db:3306/scx_findings?charset=utf8mb4
+        # Not mounted on purpose: an empty copy must not import the old files, it is filled
+        # from a backup (`python -m app.backup restore`).
+        FINDINGS_MD_DIR: /none/findings_md
+        LEGACY_SQLITE_PATH: /none/findings.db
+        REPORTS_DIR: /reports
+        REPO_DIR: /repo
+        BACKUP_DIR: /backups
+    volumes:
+      - ./app:/app/app:ro
+      - ./static:/app/static:ro
+      - ../target:/reports:ro
+      - ../repo:/repo:ro
+      - api_backups:/backups
+      - ./backups:/live-backups:ro
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8090"]
+
+  # One-off Python commands on the mounted source: tests, ruff, a restore.
+  py:
+    image: scx-findings-tracker-dev:latest
+    profiles: ["tools"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *api-env
+    working_dir: /app
+    volumes:
+      - ./app:/app/app
+      - ./tests:/app/tests
+      - ./tools:/app/tools
+      - ./requirements:/app/requirements
+      - ./cli.py:/app/cli.py
+      - ./pyproject.toml:/app/pyproject.toml
+      - api_backups:/backups
+      - ./backups:/live-backups:ro
+    command: ["sh", "tools/check-api.sh"]
+
+  # One-off Node commands on the mounted Angular workspace: npm ci, build, test, lint.
+  web:
+    # The `node` stage of the Dockerfile; node_modules is a volume of its own, because the one
+    # on a Windows host has Windows builds.
+    build:
+      context: .
+      target: node
+    image: scx-tracker-web-dev:latest
+    profiles: ["tools"]
+    working_dir: /tracker/frontend
+    volumes:
+      - ./frontend:/tracker/frontend
+      - ./static:/tracker/static
+      - web_node_modules:/tracker/frontend/node_modules
+      - npm_cache:/home/node/.npm
+    command: ["npm", "run", "check"]
+
+  # Headless Chrome (the image of the Puppeteer team) to look at the built pages and to run the
+  # browser checks against the copy above. It loads nothing but that copy, so Chrome runs
+  # without its sandbox and the container without extra rights. The fonts of the machine are
+  # mounted, so that a page looks here as it does there.
+  browser:
+    image: ghcr.io/puppeteer/puppeteer:26.3.0@sha256:a17db30d6972c4bfb849c04a6be562f0695cf8d907fe4e5e848bc768236020a4
+    profiles: ["tools"]
+    init: true
+    depends_on:
+      - api
+    working_dir: /work/e2e
+    environment:
+      NODE_PATH: /home/pptruser/node_modules:/work/node_modules
+      APP_URL: http://api:8090/app
+    volumes:
+      - ./frontend/e2e:/work/e2e
+      - web_node_modules:/work/node_modules:ro
+      - ${HOST_FONTS:-C:/Windows/Fonts}:/usr/share/fonts/truetype/host:ro
+    command: ["node", "--test", "check.cjs"]
+
+volumes:
+  db_data:
+  api_backups:
+  web_node_modules:
+  npm_cache:

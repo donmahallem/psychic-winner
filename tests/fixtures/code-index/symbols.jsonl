@@ -1,0 +1,10 @@
+{"n":0,"id":"scx-a::scx_a::alpha","kind":"fn","name":"alpha","crate":"scx-a","origin":"scx","file":0,"line":1,"start":1,"end":6,"hash":"9f679fb26e981245","out":5,"sig":"pub fn alpha(t: &Thing) -> usize","doc":"The first."}
+{"n":1,"id":"scx-a::scx_a::beta","kind":"fn","name":"beta","crate":"scx-a","origin":"scx","file":0,"line":8,"start":8,"end":10,"hash":"48ad4801cc29b066","in":2,"sig":"fn beta()"}
+{"n":2,"id":"scx-a::scx_a::Thing","kind":"struct","name":"Thing","crate":"scx-a","origin":"scx","file":0,"line":13,"start":13,"end":15,"hash":"1d473c54acbf3c37","in":1,"sig":"pub struct Thing"}
+{"n":3,"id":"scx-a::scx_a::Kind","kind":"enum","name":"Kind","crate":"scx-a","origin":"scx","file":0,"line":16,"start":16,"end":16,"hash":"66159e83f6aac6fd","in":1,"sig":"pub enum Kind"}
+{"n":4,"id":"scx-a::scx_a::Kind::Round","kind":"variant","name":"Round","crate":"scx-a","owner":"Kind","origin":"scx","file":0,"line":16,"start":16,"end":16,"hash":"66159e83f6aac6fd","in":1,"sig":"Round"}
+{"n":5,"id":"scx-a::scx_a::Kind::Flat","kind":"variant","name":"Flat","crate":"scx-a","owner":"Kind","origin":"scx","file":0,"line":16,"start":16,"end":16,"hash":"66159e83f6aac6fd","sig":"Flat"}
+{"n":6,"id":"scx-a::scx_a::Shape","kind":"trait","name":"Shape","crate":"scx-a","origin":"scx","file":0,"line":17,"start":17,"end":19,"hash":"4b0398c18a11bf68","sig":"pub trait Shape"}
+{"n":7,"id":"scx-a::scx_a::Shape::area","kind":"fn","name":"area","crate":"scx-a","owner":"Shape","origin":"scx","file":0,"line":18,"start":18,"end":18,"hash":"8183933f96e93659","sig":"fn area(&self) -> f64"}
+{"n":8,"id":"scx-a::scx_a::<Thing as Shape>::area","kind":"fn","name":"area","crate":"scx-a","owner":"<Thing as Shape>","origin":"scx","file":0,"line":21,"start":21,"end":21,"hash":"5a17534b61c1f542","out":1,"sig":"fn area(&self) -> f64"}
+{"n":9,"id":"alloc::vec::Vec::push","kind":"fn","name":"push","crate":"alloc","owner":"Vec","origin":"std","external":true,"in":1,"sig":"pub fn push(&mut self, value: T)","doc":"Appends an element."}

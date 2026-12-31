@@ -1,0 +1,148 @@
+<div class="scroll" role="region" tabindex="0" [attr.aria-label]="label()">
+  <table
+    mat-table
+    matSort
+    matSortDisableClear
+    [matSortActive]="order()?.key ?? ''"
+    [matSortDirection]="order()?.dir ?? ''"
+    [matSortDisabled]="!order()"
+    [dataSource]="rows()"
+    [trackBy]="byNumber"
+    [attr.aria-label]="label()"
+    (matSortChange)="sort($event)"
+  >
+    <ng-container matColumnDef="number">
+      <th
+        mat-header-cell
+        *matHeaderCellDef
+        mat-sort-header
+        start="desc"
+        sortActionDescription="Sort by number"
+      >
+        Number
+      </th>
+      <td mat-cell *matCellDef="let row" class="number">
+        <app-pull-link [number]="row.number" map />
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="title">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by title">
+        Title
+      </th>
+      <td mat-cell *matCellDef="let row" class="title">
+        @if (narrow()) {
+          <app-pull-link [number]="row.number" map />
+        }
+        <div [class.quiet]="!row.known">{{ row.title }}</div>
+        @if (narrow()) {
+          <ul class="facts">
+            @if (row.author) {
+              <li>by {{ row.author }}</li>
+            }
+            @if (row.threads) {
+              <li>{{ row.threads }} open review {{ row.threads === 1 ? 'thread' : 'threads' }}</li>
+            }
+            @if (row.wroteAt) {
+              <li>a maintainer wrote <app-when [time]="row.wroteAt" /></li>
+            }
+          </ul>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="author">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by author">
+        Author
+      </th>
+      <td mat-cell *matCellDef="let row">
+        @if (row.author) {
+          {{ row.author }}
+        } @else {
+          <span class="quiet">{{ none(row) }}</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="state">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by state">
+        State and CI
+      </th>
+      <td mat-cell *matCellDef="let row">
+        <app-state-tag [state]="row.state">{{ row.words }}</app-state-tag>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="threads">
+      <th mat-header-cell *matHeaderCellDef>Open threads</th>
+      <td mat-cell *matCellDef="let row">
+        @if (row.threads) {
+          <strong>{{ row.threads }}</strong>
+        } @else {
+          <span class="quiet">{{ none(row) }}</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="findings">
+      <th mat-header-cell *matHeaderCellDef>Findings</th>
+      <td mat-cell *matCellDef="let row">
+        @for (group of row.links; track group.phrase) {
+          <div class="role">
+            <span class="quiet">{{ group.phrase }}</span>
+            <ul>
+              @for (finding of group.findings; track finding.id) {
+                <li>
+                  <app-ref [id]="finding.id" [state]="finding.state" />
+                  <span class="quiet">{{ finding.words }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+        } @empty {
+          <span class="quiet">None</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="files">
+      <th mat-header-cell *matHeaderCellDef>Changes</th>
+      <td mat-cell *matCellDef="let row">
+        <ul class="files">
+          @for (file of shownFiles(row); track file) {
+            <li>{{ file }}</li>
+          }
+        </ul>
+        @if (row.files.length > shownFiles(row).length) {
+          <button matButton type="button" (click)="showAll(row.number)">
+            Show all {{ row.files.length }} files<span class="aside-note">
+              of #{{ row.number }}</span
+            >
+          </button>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="wrote">
+      <th
+        mat-header-cell
+        *matHeaderCellDef
+        mat-sort-header
+        start="desc"
+        sortActionDescription="Sort by when a maintainer last wrote"
+      >
+        Maintainer wrote
+      </th>
+      <td mat-cell *matCellDef="let row">
+        @if (row.wroteAt) {
+          <app-when [time]="row.wroteAt" />
+        } @else {
+          <span class="quiet">{{ none(row) }}</span>
+        }
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns()"></tr>
+  </table>
+</div>

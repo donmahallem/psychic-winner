@@ -1,0 +1,29 @@
+@use 'styles/tokens';
+
+h1 {
+  @include tokens.page-title;
+  max-width: 60rem;
+  overflow-wrap: anywhere;
+}
+
+.what {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.5rem;
+  margin: 0.2rem 0 0;
+}
+
+.advice {
+  font-size: var(--text-read);
+  margin: 0.4rem 0 0;
+  max-width: 46rem;
+}
+
+.actions {
+  margin: 0.9rem 0;
+}
+
+app-command-line {
+  display: flex;
+}

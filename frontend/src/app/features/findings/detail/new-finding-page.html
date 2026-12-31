@@ -1,0 +1,141 @@
+<div class="page">
+  <h1>New finding</h1>
+  <p class="intro">
+    A good one says what goes wrong, where, and how to see it, so that somebody else can start on it
+    without asking.
+  </p>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <fieldset>
+      <legend>What it is</legend>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+        <mat-label>Title</mat-label>
+        <input matInput required formControlName="title" autocomplete="off" />
+        <mat-hint>One sentence that says the fault, not the place alone</mat-hint>
+        <mat-error>{{ errorText(form.controls.title) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Severity</mat-label>
+        <select matNativeControl formControlName="severity">
+          @for (severity of severities; track severity) {
+            <option [value]="severity">{{ severity }}</option>
+          }
+        </select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Tags</mat-label>
+        <input matInput formControlName="tags" autocomplete="off" />
+        <mat-hint>With commas: bug, clone, perf, debt, test-gap</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+        <mat-label>Files and lines</mat-label>
+        <textarea
+          matInput
+          rows="2"
+          class="code"
+          formControlName="files"
+          spellcheck="false"
+        ></textarea>
+        <mat-hint>One on each line, like crates/scx-curve/src/area.rs:42-60</mat-hint>
+        <mat-error>{{ errorText(form.controls.files) }}</mat-error>
+      </mat-form-field>
+    </fieldset>
+
+    <fieldset>
+      <legend>The write-up</legend>
+      @for (text of texts; track text.key) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+          <mat-label>{{ text.name }}</mat-label>
+          <textarea
+            matInput
+            cdkTextareaAutosize
+            [cdkAutosizeMinRows]="text.rows"
+            cdkAutosizeMaxRows="30"
+            [formControlName]="text.key"
+          ></textarea>
+          <mat-hint>{{ hint[text.key] }}</mat-hint>
+        </mat-form-field>
+      }
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+        <mat-label>Advice</mat-label>
+        <input matInput formControlName="advice" autocomplete="off" />
+        <mat-hint>One line for whoever takes it up</mat-hint>
+        <mat-error>{{ errorText(form.controls.advice) }}</mat-error>
+      </mat-form-field>
+    </fieldset>
+
+    <fieldset>
+      <legend>What it is connected to</legend>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Found while working on</mat-label>
+        <input matInput formControlName="found_during" autocomplete="off" />
+        <mat-hint>Findings, like F13</mat-hint>
+        <mat-error>{{ errorText(form.controls.found_during) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Depends on</mat-label>
+        <input matInput formControlName="depends_on" autocomplete="off" />
+        <mat-hint>Findings that come first</mat-hint>
+        <mat-error>{{ errorText(form.controls.depends_on) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Pull requests that fix it</mat-label>
+        <input matInput formControlName="fixes" autocomplete="off" />
+        <mat-error>{{ errorText(form.controls.fixes) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Pull requests it waits for</mat-label>
+        <input matInput formControlName="waits_for" autocomplete="off" />
+        <mat-error>{{ errorText(form.controls.waits_for) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Issue on GitHub</mat-label>
+        <input matInput formControlName="issue" autocomplete="off" />
+        <mat-error>{{ errorText(form.controls.issue) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Crates</mat-label>
+        <input matInput formControlName="crates" autocomplete="off" />
+        <mat-hint>Those of the files are added by themselves</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Source</mat-label>
+        <input matInput formControlName="source" autocomplete="off" />
+        <mat-error>{{ errorText(form.controls.source) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Written against commit</mat-label>
+        <input matInput class="code" formControlName="baseline_commit" autocomplete="off" />
+        <mat-hint>Empty: main as the tracker has it now</mat-hint>
+        <mat-error>{{ errorText(form.controls.baseline_commit) }}</mat-error>
+      </mat-form-field>
+    </fieldset>
+
+    <fieldset>
+      <legend>Ranking</legend>
+      @for (field of ratings; track field.key) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ field.name }}</mat-label>
+          <select matNativeControl [formControlName]="field.key">
+            <option [ngValue]="null">not rated</option>
+            @for (value of values(field); track value) {
+              <option [ngValue]="value">{{ value }}</option>
+            }
+          </select>
+          <mat-hint>{{ field.hint }}</mat-hint>
+        </mat-form-field>
+      }
+    </fieldset>
+
+    @if (creation.created(); as created) {
+      <p class="wide" role="status">
+        <app-ref [id]="'F' + created.id" /> exists now, but not all of its relations do.
+      </p>
+    }
+    <div class="buttons">
+      <button matButton="filled" type="submit" [disabled]="edit.saving()">
+        {{ creation.created() ? 'Add the relations again' : 'Create the finding' }}
+      </button>
+      <a matButton routerLink="/findings">{{ creation.created() ? 'Leave it' : 'Cancel' }}</a>
+    </div>
+  </form>
+</div>

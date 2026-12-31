@@ -1,0 +1,371 @@
+<header class="head">
+  <h1>Leads</h1>
+  <button
+    matButton="outlined"
+    type="button"
+    disabledInteractive
+    [disabled]="!!work()"
+    (click)="takeIn()"
+  >
+    <mat-icon svgIcon="plus" />
+    Take in scanner hits
+  </button>
+</header>
+<p class="intro">
+  Hits of the scanners and quick notes that nobody has confirmed yet. Read a lead, then promote it
+  to a finding, fold it into one that exists, or dismiss it with a reason.
+</p>
+
+<div class="filters" role="group" aria-label="Which leads to show">
+  <app-search-field
+    class="search"
+    label="Search number, text or file"
+    hint="A number, such as L-5, puts that lead first"
+    [value]="choice().q"
+    (changed)="choose({ q: $event || null })"
+  />
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick wide">
+    <mat-label>Source</mat-label>
+    <mat-select
+      [value]="choice().source"
+      (selectionChange)="choose({ source: $event.value || null })"
+    >
+      <mat-select-trigger>{{ choice().source || 'Any source' }}</mat-select-trigger>
+      <mat-option value="">Any source</mat-option>
+      @for (option of sources(); track option.name) {
+        <mat-option [value]="option.name">
+          {{ option.name }}
+          @if (option.count !== null) {
+            ({{ count(option.count) }} in all states)
+          }
+        </mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick">
+    <mat-label>Tag</mat-label>
+    <mat-select [value]="choice().tag" (selectionChange)="choose({ tag: $event.value || null })">
+      <mat-select-trigger>{{ choice().tag || 'Any tag' }}</mat-select-trigger>
+      <mat-option value="">Any tag</mat-option>
+      @for (option of tags(); track option.name) {
+        <mat-option [value]="option.name">
+          {{ option.name }}
+          @if (option.count !== null) {
+            ({{ count(option.count) }} in all states)
+          }
+        </mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pick">
+    <mat-label>Order</mat-label>
+    <mat-select [value]="orderKey()" (selectionChange)="chooseOrder($event.value)">
+      @for (item of orders; track item.key) {
+        <mat-option [value]="item.key">{{ item.words }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-chip-listbox
+    multiple
+    class="states"
+    aria-label="States of the leads to show"
+    [value]="choice().statuses"
+    (change)="chooseStatuses($event.value)"
+  >
+    @for (status of statuses; track status) {
+      <mat-chip-option [value]="status">
+        {{ status }}
+        @if (counts(); as known) {
+          {{ count(known.by_status[status] ?? 0) }}
+        }
+      </mat-chip-option>
+    }
+  </mat-chip-listbox>
+</div>
+
+@if (collisions.error(); as why) {
+  <app-load-state
+    what="the leads that meet a finding"
+    [error]="why"
+    (again)="collisions.reload()"
+  />
+} @else if (meetings().length) {
+  <app-meetings-panel
+    class="panel"
+    [meetings]="meetings()"
+    [busy]="!!work()"
+    (fold)="foldMeeting($event)"
+  />
+}
+
+@if (result(); as last) {
+  <p class="result">
+    <span>{{ last.text }}</span>
+    @for (finding of last.findings; track finding) {
+      <app-ref [id]="'F' + finding" />
+    }
+    <button matIconButton type="button" aria-label="Close this message" (click)="result.set(null)">
+      <mat-icon svgIcon="close" />
+    </button>
+  </p>
+}
+
+<div #bar class="bar" tabindex="-1" role="group" aria-label="The list and the chosen leads">
+  <p class="count" role="status">
+    @if (!leads.error() && shown(); as page) {
+      {{ count(page.total) }} {{ page.total === 1 ? 'lead' : 'leads' }}
+    }
+  </p>
+  <span class="said" role="status">
+    @if (work(); as now) {
+      {{ now.words }}{{ now.all > 1 ? ': ' + now.tried + ' of ' + now.all : '' }}
+    } @else if (selected().length) {
+      {{ selected().length }} selected
+    }
+  </span>
+  @if (selected().length) {
+    @if (toDismiss().length) {
+      <button matButton="filled" type="button" [disabled]="!!work()" (click)="dismiss(toDismiss())">
+        Dismiss {{ nameOf(toDismiss()) }}
+      </button>
+    }
+    <button matButton="outlined" type="button" [disabled]="!!work()" (click)="fold(selected())">
+      Fold {{ nameOf(selected()) }} into a finding
+    </button>
+    @if (toPromote().length) {
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="!!work()"
+        (click)="promote(toPromote())"
+      >
+        Promote {{ nameOf(toPromote()) }} to
+        {{ toPromote().length === 1 ? 'a finding' : 'findings' }}
+      </button>
+    }
+    <button matButton type="button" [disabled]="!!work()" (click)="untick()">
+      Clear the selection
+    </button>
+  }
+  @if (work(); as now) {
+    <mat-progress-bar
+      class="progress"
+      [mode]="now.all > 1 ? 'determinate' : 'indeterminate'"
+      [value]="now.all ? (100 * now.tried) / now.all : 0"
+      [attr.aria-label]="now.words"
+    />
+  }
+</div>
+
+<app-load-state
+  what="the leads"
+  [loading]="leads.isLoading()"
+  [error]="leads.error()"
+  (again)="loadAgain()"
+/>
+
+@if (!leads.error()) {
+  @if (rows().length) {
+    <div class="scroll" role="region" aria-label="The list of leads" tabindex="0">
+      <table
+        mat-table
+        multiTemplateDataRows
+        matSort
+        matSortDisableClear
+        aria-label="Leads"
+        [attr.aria-busy]="leads.isLoading()"
+        [dataSource]="rows()"
+        [trackBy]="byId"
+        [matSortActive]="choice().sort"
+        [matSortDirection]="choice().dir"
+        (matSortChange)="order($event)"
+      >
+        <ng-container matColumnDef="select">
+          <th mat-header-cell *matHeaderCellDef>
+            @if (tickable().length) {
+              <mat-checkbox
+                [aria-label]="
+                  'Select all ' + tickable().length + ' leads of this page to decide on'
+                "
+                [checked]="allTicked()"
+                [indeterminate]="selected().length > 0 && !allTicked()"
+                [disabled]="!!work()"
+                (change)="tickAll()"
+              />
+            } @else {
+              <span class="aside-note">Select</span>
+            }
+          </th>
+          <td mat-cell class="cell" *matCellDef="let lead">
+            @if (canFold(lead)) {
+              <mat-checkbox
+                class="tick"
+                [aria-label]="'Select L-' + lead.id"
+                [checked]="ticked().has(lead.id)"
+                [disabled]="!!work()"
+                (change)="tick(lead)"
+              />
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="id">
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            mat-sort-header
+            start="desc"
+            sortActionDescription="Sort by number"
+          >
+            Lead
+          </th>
+          <td mat-cell class="cell" *matCellDef="let lead">
+            <span class="number">
+              <app-glyph kind="lead" [as]="stateOf(lead.status)" />
+              L-{{ lead.id }}
+            </span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="title">
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            mat-sort-header
+            sortActionDescription="Sort by title"
+          >
+            Title
+          </th>
+          <td mat-cell class="cell main" *matCellDef="let lead">
+            <button
+              type="button"
+              class="title"
+              [attr.aria-expanded]="opened() === lead.id"
+              [attr.aria-controls]="'lead-' + lead.id"
+              (click)="toggle(lead)"
+            >
+              <mat-icon svgIcon="more" />
+              <span>{{ lead.title }}</span>
+            </button>
+            @let files = places(lead);
+            @if (files.shown.length) {
+              <div class="under">
+                @for (place of files.shown; track place) {
+                  <span class="path">{{ place }}</span>
+                }
+                @if (files.more) {
+                  <span>and {{ files.more }} more {{ files.more === 1 ? 'file' : 'files' }}</span>
+                }
+              </div>
+            }
+            <div class="under">
+              @if (lead.severity) {
+                <span>{{ lead.severity }} severity</span>
+              }
+              <span class="source">from {{ lead.source }}</span>
+              @if (lead.suggested_tags.length) {
+                <span>{{ lead.suggested_tags.join(', ') }}</span>
+              }
+              @if (narrow()) {
+                <span>changed <app-when [time]="lead.updated_at" /></span>
+              }
+              @for (target of targetsOf().get(lead.id) ?? []; track target.id) {
+                <span class="meets">same lines as F{{ target.id }}</span>
+              }
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>State</th>
+          <td mat-cell class="cell" *matCellDef="let lead">
+            <app-state-tag [state]="stateOf(lead.status)">{{ lead.status }}</app-state-tag>
+            @if (lead.promoted_finding_id; as finding) {
+              <app-ref class="led-to" [id]="'F' + finding" />
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="updated">
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            mat-sort-header
+            start="desc"
+            sortActionDescription="Sort by the time of the last change"
+          >
+            Changed
+          </th>
+          <td mat-cell class="cell" *matCellDef="let lead">
+            <app-when [time]="lead.updated_at" />
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="detail">
+          <td mat-cell *matCellDef="let lead" [attr.colspan]="columns().length">
+            @if (opened() === lead.id) {
+              <app-lead-detail
+                [lead]="lead"
+                [meetings]="meetingsOf().get(lead.id) ?? []"
+                [busy]="!!work()"
+                (promote)="promote([lead])"
+                (fold)="fold([lead])"
+                (foldInto)="foldMeeting($event)"
+                (expectSlow)="expectSlow(lead)"
+                (dismiss)="dismiss([lead])"
+              />
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+        <tr
+          mat-row
+          class="row"
+          *matRowDef="let lead; columns: columns()"
+          [class.open]="opened() === lead.id"
+        ></tr>
+        <tr
+          mat-row
+          class="detail"
+          *matRowDef="let lead; columns: ['detail']"
+          [id]="'lead-' + lead.id"
+          [class.closed]="opened() !== lead.id"
+        ></tr>
+      </table>
+    </div>
+  } @else if (shown() && !leads.isLoading()) {
+    <div class="message">
+      @if (loosen().length) {
+        <p>No lead matches all of these choices. Take one of them back:</p>
+        <div class="ways">
+          @for (way of loosen(); track way.words) {
+            <button matButton="outlined" type="button" (click)="takeBack(way.change)">
+              {{ way.words }}
+            </button>
+          }
+        </div>
+      } @else {
+        <p>There are no leads yet. Take in scanner hits to fill this list.</p>
+      }
+    </div>
+  }
+
+  @if (shown()) {
+    <mat-paginator
+      aria-label="Pages of leads"
+      showFirstLastButtons
+      [length]="shown()?.total ?? 0"
+      [pageIndex]="choice().window.index"
+      [pageSize]="choice().window.size"
+      [pageSizeOptions]="sizes"
+      (page)="turn($event)"
+    />
+  }
+}
+
+<app-slow-tests class="panel" />

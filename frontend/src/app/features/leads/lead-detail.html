@@ -1,0 +1,88 @@
+@let it = lead();
+@if (it.summary.trim()) {
+  <app-markdown [text]="it.summary" />
+} @else {
+  <p class="quiet">This lead has no text beyond its title.</p>
+}
+
+@if (it.status_reason) {
+  <p>
+    <span class="quiet">{{ it.status === 'dismissed' ? 'Dismissed because' : 'Reason' }}</span>
+    {{ it.status_reason }}
+  </p>
+}
+
+@if (it.promoted_finding_id; as finding) {
+  <p>{{ ledTo() }} <app-ref [id]="'F' + finding" /></p>
+}
+
+@if (files().length) {
+  <h3>Files</h3>
+  <ul class="files">
+    @for (file of files(); track file.path) {
+      <li>
+        <span class="path">{{ file.path }}</span>
+        @if (file.places.length) {
+          <span class="places">{{ file.places.join('; ') }}</span>
+        }
+        @if (onMap()) {
+          <app-map-link [id]="'file:' + file.path" />
+        }
+      </li>
+    }
+  </ul>
+}
+
+@if (meetings().length) {
+  <h3>Unfinished findings about the same lines</h3>
+  <ul class="meetings">
+    @for (m of meetings(); track $index) {
+      <li>
+        <app-finding-line
+          [number]="m.finding.id"
+          [status]="m.finding.status"
+          [title]="m.finding.title"
+        >
+          {{ m.reason }} in {{ m.file_path }}: {{ m.lead.lines || 'no lines' }} and
+          {{ m.finding.lines || 'no lines' }}
+        </app-finding-line>
+        @if (can().fold) {
+          <button matButton="outlined" type="button" [disabled]="busy()" (click)="foldInto.emit(m)">
+            Fold L-{{ it.id }} into F{{ m.finding.id }}
+          </button>
+        }
+      </li>
+    }
+  </ul>
+}
+
+<p class="quiet">
+  @if (it.baseline_commit) {
+    Seen on commit <code>{{ it.baseline_commit }}</code>.
+  }
+  Noted <app-when [time]="it.created_at" />, changed <app-when [time]="it.updated_at" />
+</p>
+
+<div class="actions">
+  @if (can().promote) {
+    <button matButton="filled" type="button" [disabled]="busy()" (click)="promote.emit()">
+      Promote to a finding
+    </button>
+  }
+  @if (can().fold) {
+    <button matButton="outlined" type="button" [disabled]="busy()" (click)="fold.emit()">
+      Fold into a finding
+    </button>
+  }
+  @if (can().slow) {
+    <button matButton="outlined" type="button" [disabled]="busy()" (click)="expectSlow.emit()">
+      Slow on purpose
+    </button>
+  }
+  @if (can().dismiss) {
+    <button matButton="outlined" type="button" [disabled]="busy()" (click)="dismiss.emit()">
+      Dismiss L-{{ it.id }}
+    </button>
+  }
+  <app-map-link [id]="'L-' + it.id" />
+</div>

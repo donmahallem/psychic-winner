@@ -1,0 +1,20 @@
+# Docker gets only what the image is built from. Everything else stays out, whatever is added
+# to this folder later: the database, the backups, the worktrees, a built web app.
+*
+
+!app
+!tests
+!tools
+!cli.py
+!pyproject.toml
+!requirements
+!frontend
+
+# Made on a machine, not source: the image installs and builds these itself
+frontend/node_modules
+frontend/dist
+frontend/.angular
+frontend/e2e/out
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache

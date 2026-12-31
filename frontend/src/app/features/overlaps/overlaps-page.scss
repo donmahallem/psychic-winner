@@ -1,0 +1,151 @@
+@use 'styles/tokens';
+
+:host {
+  @include tokens.page;
+  display: block;
+}
+
+.title-row {
+  @include tokens.title-row;
+}
+
+h1 {
+  @include tokens.page-title;
+}
+
+.intro {
+  @include tokens.intro;
+}
+
+.filters {
+  @include tokens.filter-row;
+}
+
+.search {
+  width: min(18rem, 100%);
+}
+
+.pick {
+  width: min(15rem, 100%);
+}
+
+.count {
+  @include tokens.count-line;
+}
+
+.message {
+  @include tokens.message;
+}
+
+.groups {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+}
+
+.group {
+  @include tokens.panel;
+  min-width: 0;
+}
+
+.head {
+  align-items: start;
+  display: flex;
+  gap: 0.6rem;
+}
+
+h2 {
+  @include tokens.path-text;
+  font-size: var(--text-m);
+  font-weight: 400;
+  line-height: 1.4;
+  margin: 0;
+  min-width: 0;
+}
+
+.folder {
+  color: var(--ink-soft);
+}
+
+.name {
+  font-size: var(--text-read);
+  font-weight: 700;
+}
+
+.what {
+  @include tokens.quiet;
+  margin: 0.15rem 0 0;
+
+  strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+}
+
+.findings {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+
+  li {
+    border-top: 1px solid var(--rule);
+    padding: 0.45rem 0;
+  }
+}
+
+.lines {
+  @include tokens.quiet;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.8rem;
+  margin: 0.15rem 0 0;
+}
+
+.place {
+  font-family: var(--font-code);
+
+  &.meets {
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+}
+
+// The file from the first to the last line that a finding names, one strip for each finding:
+// where marks stand above each other, the findings meet
+.strip {
+  background: var(--panel-sunk);
+  border-radius: var(--radius-s);
+  height: 6px;
+  margin-top: 0.35rem;
+  overflow: hidden;
+  position: relative;
+}
+
+.mark {
+  background: var(--ink-soft);
+  height: 100%;
+  min-width: 3px;
+  position: absolute;
+
+  &.meets {
+    background: var(--dye);
+  }
+
+  &.whole {
+    background: var(--rule);
+  }
+}
+
+.scale {
+  @include tokens.quiet;
+  display: flex;
+  font-family: var(--font-code);
+  font-size: var(--text-xs);
+  justify-content: space-between;
+  margin: 0;
+}

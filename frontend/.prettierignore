@@ -1,0 +1,7 @@
+dist
+.angular
+node_modules
+package-lock.json
+# Written by `ng generate @angular/material:theme-color`
+src/styles/_theme-colors.scss
+.vscode

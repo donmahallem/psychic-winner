@@ -1,0 +1,5 @@
+# For the tests and the linter only: never in the image that runs.
+# What is installed is in dev.lock (tools/lock-python.py).
+pytest>=8.0,<9.0
+httpx>=0.27,<1.0
+ruff>=0.17,<0.18
