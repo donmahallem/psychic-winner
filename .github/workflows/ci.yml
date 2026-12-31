@@ -1,13 +1,13 @@
 # Checks for every push and pull request, as a graph of small jobs:
 #
-#   api-lint ──> api-test ──┐
-#                           ├──> image
-#   web-lint ─┬─> web-test ─┤
-#             └─> web-build ┘
+#   api-lint ─┐   ┌─> api-test ──┐
+#             ├───┼─> web-test ──┼──> image ──> ci-passed
+#   web-lint ─┘   └─> web-build ─┘
 #
-# A lint failure stops its side early; the image is built only when everything before it passed.
-# The image build is the one the tracker is deployed with: its stages run the same checks again
-# on the pinned base images.
+# Nothing is tested or built before both sides are clean. The image is the one the tracker is
+# deployed with: its stages run the same checks again on the pinned base images.
+# "CI passed" is the one check to require in the branch protection: it is green only if every
+# job before it succeeded.
 name: CI
 
 on:
@@ -50,7 +50,7 @@ jobs:
 
   api-test:
     name: API tests
-    needs: api-lint
+    needs: [api-lint, web-lint]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -92,7 +92,7 @@ jobs:
 
   web-test:
     name: Web app unit tests
-    needs: web-lint
+    needs: [api-lint, web-lint]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -111,7 +111,7 @@ jobs:
 
   web-build:
     name: Web app build
-    needs: web-lint
+    needs: [api-lint, web-lint]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -152,3 +152,21 @@ jobs:
           if docker run --rm --entrypoint python findings-tracker:ci -m pip --version; then
             echo "pip is in the image that runs" && exit 1
           fi
+
+  ci-passed:
+    name: CI passed
+    # Runs also after a failure: GitHub counts a skipped check as passed, so a job that was only
+    # skipped would let the pull request through.
+    if: always()
+    needs: [api-lint, web-lint, api-test, web-test, web-build, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job before this one succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
