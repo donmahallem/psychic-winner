@@ -1,0 +1,106 @@
+# Puts the image into GitHub's container registry, ghcr.io/<owner>/<repository>:
+#
+#   a commit on main     sha-<7 digits>, and `main`, which always is the newest commit
+#   a tag v1.2.3         1.2.3, and `latest` if no higher version exists; plus a GitHub release
+#   a tag v1.2.3-rc.1    1.2.3-rc.1 and a release marked as a pre-release, never `latest`
+#
+# The image's own stages run every check (format, lint, tests of both sides), so an image that
+# fails one is never pushed.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Build and push the image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      latest: ${{ steps.names.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Choose the tags
+        id: names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          latest=false
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::The tag $GITHUB_REF_NAME is no version like v1.2.3 or v1.2.3-rc.1"
+              exit 1
+            fi
+            tags="${GITHUB_REF_NAME#v}"
+            highest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name' | grep -E "$version" | sort -V | tail -n 1 || true)
+            if [ "$GITHUB_REF_NAME" = "$highest" ]; then
+              latest=true
+              tags="$tags latest"
+            fi
+          else
+            tags="sha-${GITHUB_SHA::7}"
+          fi
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+      - name: Build all stages
+        env:
+          IMAGE: ${{ steps.names.outputs.image }}
+          TAGS: ${{ steps.names.outputs.tags }}
+        run: |
+          names=()
+          for tag in $TAGS; do names+=(--tag "$IMAGE:$tag"); done
+          docker build --build-arg REVISION="$GITHUB_SHA" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            "${names[@]}" .
+      - name: Push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.names.outputs.image }}
+          TAGS: ${{ steps.names.outputs.tags }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for tag in $TAGS; do docker push "$IMAGE:$tag"; done
+          # Two commits shortly after each other build at the same time: only the newest is `main`
+          if [ "$GITHUB_REF_TYPE" = branch ]; then
+            newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+            if [ "$newest" = "$GITHUB_SHA" ]; then
+              docker tag "$IMAGE:$TAGS" "$IMAGE:main"
+              docker push "$IMAGE:main"
+              TAGS="$TAGS main"
+            fi
+          fi
+          for tag in $TAGS; do echo "- \`$IMAGE:$tag\`" >> "$GITHUB_STEP_SUMMARY"; done
+
+  release:
+    name: GitHub release
+    needs: image
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # A release made by hand on GitHub creates the tag, so it may be there already
+      - name: Publish the release with notes from the merged pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LATEST: ${{ needs.image.outputs.latest }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "The release $GITHUB_REF_NAME exists already"
+            exit 0
+          fi
+          options=(--verify-tag --generate-notes --latest="$LATEST")
+          case "$GITHUB_REF_NAME" in *-*) options+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" "${options[@]}"

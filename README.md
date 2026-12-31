@@ -152,6 +152,15 @@ $C run --rm -e READ_ONLY=1 -e APP_URL=http://host.docker.internal:8090/app -e ON
   cannot open the database after it: restore the backup that the tracker wrote before the
   migration.
 
+### On GitHub
+
+- **Checks** (`.github/workflows/ci.yml`): every push to `main` and every pull request. Lint of
+  both sides first, then tests and builds, then the image. `CI passed` is the last job and the one
+  to require before merging: it is green only if all others are.
+- **Images** (`.github/workflows/publish.yml`), at `ghcr.io/<owner>/<repository>`: every commit on
+  `main` as `sha-<7 digits>`, the newest one also as `main`. A tag `v1.2.3` gives the image `1.2.3`,
+  `latest` if no higher version exists, and a GitHub release. `v1.2.3-rc.1` gives a pre-release.
+
 ## Tests
 
 ```bash
