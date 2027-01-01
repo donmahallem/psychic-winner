@@ -9,6 +9,7 @@ import { SearchField } from '../../shared/search-field';
 import { amountWords, foldersOf, isMissing, onNewIndex, wayTo, wayToChanges } from './browse-model';
 import { Version, changesWords, count, symbolCount } from './code-model';
 import { CratePairs } from './crate-pairs';
+import { CrateScores } from './crate-scores';
 import { SymbolLine } from './symbol-line';
 
 /** As many as the tracker gives at once. The largest crate has 380. */
@@ -18,12 +19,12 @@ const MOST_SYMBOLS = 20;
 const FEW_FILES = 100;
 
 /**
- * A crate: its files by their folders, the symbols of it that are referred to most, and its pairs
- * of similar ones.
+ * A crate: its files by their folders, the symbols of it that are referred to most, its functions
+ * with the worst scores, and its pairs of similar ones.
  */
 @Component({
   selector: 'app-crate-view',
-  imports: [CratePairs, LoadState, RouterLink, SearchField, SymbolLine],
+  imports: [CratePairs, CrateScores, LoadState, RouterLink, SearchField, SymbolLine],
   template: `
     <h2>{{ crate() }}</h2>
     @if (version().since) {
@@ -124,6 +125,9 @@ const FEW_FILES = 100;
               </li>
             }
           </ol>
+          @if (scores()) {
+            <app-crate-scores [crate]="crate()" [version]="version()" [index]="index()" />
+          }
           @if (pairs()) {
             <app-crate-pairs [crate]="crate()" [version]="version()" [index]="index()" />
           }
@@ -252,6 +256,8 @@ export class CrateView {
   readonly version = input<Version>({});
   /** Whether the index knows similar symbols. */
   readonly pairs = input(false);
+  /** Whether it knows scores of functions. */
+  readonly scores = input(false);
 
   protected readonly go = injectAddress();
   protected readonly toAll = wayTo();

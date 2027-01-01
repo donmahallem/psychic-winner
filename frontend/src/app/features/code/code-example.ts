@@ -1,4 +1,5 @@
 import {
+  CodeScored,
   CodeCrate,
   CodeFile,
   CodeIndex,
@@ -139,6 +140,7 @@ const NEWEST: CodeIndex = {
   loaded_at: '2026-12-31T17:35:51Z',
   counts: COUNTS,
   similar: null,
+  metrics: null,
   default: true,
 };
 const OLDER: CodeIndex = {
@@ -159,6 +161,8 @@ export const INDEX: CodeIndexState = {
     counts: COUNTS,
     similar: null,
     similar_note: '',
+    metrics: null,
+    metrics_note: '',
   },
   indexes: [NEWEST],
   loading: null,
@@ -169,6 +173,19 @@ export const PAIRS_INDEX: CodeIndexState = {
   ...INDEX,
   current: INDEX.current && { ...INDEX.current, similar: PAIRS },
   indexes: [{ ...NEWEST, similar: PAIRS }],
+};
+const SCORED: CodeScored = {
+  symbols: 64920,
+  functions: 65660,
+  tool: 'rust-code-analysis',
+  made_at: '2026-12-31T18:55:00Z',
+  loaded_at: '2026-12-31T19:06:00Z',
+};
+/** With scores of functions. */
+export const SCORED_INDEX: CodeIndexState = {
+  ...INDEX,
+  current: INDEX.current && { ...INDEX.current, metrics: SCORED },
+  indexes: [{ ...NEWEST, metrics: SCORED }],
 };
 /** With the indexes of two commits. */
 export const TWO_INDEXES: CodeIndexState = { ...INDEX, indexes: [NEWEST, OLDER] };

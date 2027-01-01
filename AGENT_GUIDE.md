@@ -105,6 +105,7 @@ python $CLI tree scx-num::vector3d::Point3 --kinds uses,implements
 python $CLI callees breaks::closed_ends --no-external    # without the standard library and other crates
 python $CLI similar rank::size_of            # the symbols that are like it
 python $CLI similar --crate scx-num --across # pairs of similar symbols, here across two crates
+python $CLI symbols --sort cognitive --crate scx-num     # its functions that are hardest to follow
 python $CLI indexes                          # the commits whose index is loaded
 python $CLI code-diff                        # what changed between the newest two, for each crate
 ```
@@ -165,6 +166,8 @@ Index of 73563c1eec, 23 minutes old: 1 similar to fn scx-sketch::rank::size_of  
 ```
 
 `semantic` is how alike a model finds the two, `token` the share of the smaller one's lines that a run of equal tokens covers. Much equal text is a copy; a high score with little equal text is two functions that do alike things in different words. Without a symbol, `similar` lists the pairs, the most alike first (`--crate`, `--kind semantic|token`, `--across`, `--min 0.9`, `--limit`). Read both before you merge them: a small difference may be there on purpose, or be the bug.
+
+**Scores of functions.** `[cognitive 34, cyclomatic 12, ploc 88, mi 14.2]` at the end of a line of `symbols` or `outline`: how hard the function is to follow (branches, more for nested ones; 25 and above is hard), the number of ways through it, its lines with code, and the maintainability index (lower is worse, it can be below 0). `--sort cognitive|cyclomatic|ploc|mi` lists the worst first. An index need not have scores: if it has none, `--sort` says how to load them. A high score says where to look with care. It is not a bug by itself.
 
 **Several commits.** The index of the newest few commits is kept, and the newest answers. `--commit <sha>` (4 characters or more) on any of these commands asks another one. `--since <sha>` on `crates`, `files`, `outline`, `symbols` and `tree` marks what is `added` or `changed` compared with that commit; the outline also names what is gone.
 

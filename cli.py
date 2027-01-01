@@ -554,6 +554,23 @@ def _pairs_line(current: dict) -> str:
     return f"No pairs of similar symbols: {why}"
 
 
+def _scores(s: dict) -> str:
+    """What rust-code-analysis says about a function, if the index has it."""
+    if not (m := s.get("metrics")):
+        return ""
+    return f"  [cognitive {m['cognitive']}, cyclomatic {m['cyclomatic']}, ploc {m['ploc']}, mi {m['mi']:g}]"
+
+
+def _scores_line(current: dict) -> str:
+    """Of how many functions the index has scores, or why it has none."""
+    if m := current.get("metrics"):
+        return f"Scores of {m['symbols']:,} functions."
+    why = current.get("metrics_note") or (
+        "there were no files of them. code-index\\run_scores.ps1 writes them, `cli.py index-metrics` loads them."
+    )
+    return f"No scores of functions: {why}"
+
+
 def _print_candidates(args, answer: dict):
     """A name that fits several symbols or files: which ones, and a non-zero exit code."""
     detail = answer["detail"]
@@ -609,6 +626,9 @@ def cmd_index_code(args):
     else:
         print(f"Done, it is in use: {row['counts']['symbols']:,} symbols of scx, the others from outside.")
         print(_pairs_line(row))
+        # An index needs none, so only some, or something wrong with them, is worth a line
+        if row.get("metrics") or row.get("metrics_note"):
+            print(_scores_line(row))
         if not row["default"]:
             newest = now["current"]["commit"][:10]
             print(f"A newer commit is loaded, {newest}: it answers unless `--commit` or `--since` names this one.")
@@ -624,6 +644,16 @@ def cmd_index_similar(args):
         print(f"{_index_line(_index_of(heads))}: {_pairs_line({'similar': similar})}")
 
 
+def cmd_index_metrics(args):
+    heads: dict[str, str] = {}
+    q = f"?{urllib.parse.urlencode({'commit': args.commit})}" if args.commit else ""
+    metrics = _req(args.url, "POST", "/api/code/metrics" + q, {"dir": args.dir}, heads=heads)
+    if args.json:
+        print(json.dumps(metrics, indent=2))
+    else:
+        print(f"{_index_line(_index_of(heads))}: {_scores_line({'metrics': metrics})}")
+
+
 def _index_row(i: dict) -> str:
     pairs = i["similar"]["pairs"] if i["similar"] else 0
     parts = (
@@ -631,6 +661,7 @@ def _index_row(i: dict) -> str:
         i["commit_date"][:10] or "(no date)",
         f"{i['counts']['symbols']:,} symbols",
         f"{pairs:,} similar pairs",
+        f"{i['metrics']['symbols']:,} functions with scores" if i.get("metrics") else "",
         f"index {_age(i['built_at'])}",
         i["commit_subject"],
         "(answers without --commit)" if i["default"] else "",
@@ -736,17 +767,24 @@ def cmd_similar(args):
 
 
 def cmd_symbols(args):
-    if not (args.words or args.similar):
-        sys.exit("Name words to look for, or --similar for all that have a similar symbol.")
+    if not (args.words or args.similar or args.sort):
+        sys.exit(
+            "Name words to look for, or --similar for all that have a similar symbol, or --sort for the worst by a score."
+        )
     heads: dict[str, str] = {}
-    q = {"q": " ".join(args.words), "kind": args.kind, "crate": args.crate, "similar": args.similar}
+    q = {"q": " ".join(args.words), "kind": args.kind, "crate": args.crate, "similar": args.similar, "sort": args.sort}
     rows = _code(args, "symbols", heads, limit=args.limit, **q)
     if args.json:
         print(json.dumps(rows, indent=2))
         return
     print(f"{_index_line(_index_of(heads))}: {len(rows)} of {heads['x-total-count']} symbols")
     for s in rows:
-        print(f"{s['kind']:8s} {_symbol_line(s)}")
+        print(f"{s['kind']:8s} {_symbol_line(s)}{_scores(s)}")
+    if args.sort and not rows:
+        # None in the index at all is another answer than none like this
+        for i in _req(args.url, "GET", "/api/code/index")["indexes"]:
+            if i["commit"] == _index_of(heads)["commit"] and not i.get("metrics"):
+                print(_scores_line(i))
 
 
 def cmd_crates(args):
@@ -801,7 +839,7 @@ def cmd_outline(args):
         sig = " ".join(s["sig"].split())
         # The signature of a variant without fields is its name
         what = f"{s['name']}  {sig}" if sig and sig != s["name"] else s["name"]
-        print(f"{'  ' if owner else ''}{s['start']}-{s['end']}  {s['kind']}  {what}{_marks(s)}")
+        print(f"{'  ' if owner else ''}{s['start']}-{s['end']}  {s['kind']}  {what}{_marks(s)}{_scores(s)}")
     if gone := data.get("removed"):
         print(f"Gone since {args.since}:")
         for s in gone:
@@ -1686,6 +1724,12 @@ def main():
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_index_similar)
 
+    p = sub.add_parser("index-metrics", help="Load the scores of functions (code-index\\run_scores.ps1) anew")
+    p.add_argument("--dir", default="code-index", help="Folder under the reports (default code-index)")
+    p.add_argument("--commit", help="Into the index of this commit (default: the one that the files belong to)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_index_metrics)
+
     p = sub.add_parser(
         "similar",
         parents=[of_commit],
@@ -1717,6 +1761,11 @@ def main():
     p.add_argument("--kind", help="Only these, with commas: fn,struct,enum,trait,type,const,static,mod,macro,variant,...")
     p.add_argument("--crate", help="Only these crates, with commas")
     p.add_argument("--similar", action="store_true", help="Only those that have a similar symbol; needs no words")
+    p.add_argument(
+        "--sort",
+        choices=["cognitive", "cyclomatic", "ploc", "mi"],
+        help="Only functions with scores, the worst by this one first (the lowest mi); needs no words",
+    )
     p.add_argument("--limit", type=int, default=30)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_symbols)

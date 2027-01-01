@@ -190,6 +190,13 @@ def _m7_code_index(conn: Connection) -> None:
     _ = conn
 
 
+def _m8_code_metrics(conn: Connection) -> None:
+    """The scores of functions: `code_metrics` is created by `Base.metadata.create_all` before, and
+    the two columns say what an index has of them."""
+    add_column(conn, "code_index", "metrics_json", "TEXT NOT NULL DEFAULT ''")
+    add_column(conn, "code_index", "metrics_note", "TEXT NOT NULL DEFAULT ''")
+
+
 MIGRATIONS = [
     Migration(1, "commit columns", _m1_commit_columns),
     Migration(2, "claims, reasons, revisions and file hashes", _m2_new_columns),
@@ -198,6 +205,7 @@ MIGRATIONS = [
     Migration(5, "paths from the repository root", _m5_repo_paths),
     Migration(6, "bench runs table", _m6_bench_runs),
     Migration(7, "code index tables", _m7_code_index),
+    Migration(8, "scores of functions in the code index", _m8_code_metrics),
 ]
 LATEST = MIGRATIONS[-1].version
 

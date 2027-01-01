@@ -22,8 +22,10 @@ from tests.test_code import (
     OLD_SYMBOLS,
     SHAPE_CALLS,
     SHAPE_PAIRS,
+    SHAPE_SCORES,
     SHAPES,
     write_index,
+    write_metrics,
     write_similar,
 )
 
@@ -248,6 +250,27 @@ def test_index_code_and_index_similar_say_how_many_pairs_there_are(run):
     last = go("index-code", "--dir", "shapes")[0][-1]
     assert last.startswith("No pairs of similar symbols: The pairs in the folder belong to the extraction of 2026-01")
     assert "HTTP 404" in go("index-similar")[1]
+
+
+def test_scores_are_loaded_shown_and_sorted_by(run):
+    go, reports = run
+    write_index(reports / "shapes", SHAPES, SHAPE_CALLS)
+    none = "No scores of functions: there were no files of them. code-index\\run_scores.ps1 writes them, "
+    none += "`cli.py index-metrics` loads them."
+    assert go("index-code", "--dir", "shapes")[0][-1].startswith("No pairs")
+    assert go("symbols", "--sort", "mi") == ([f"{HEAD}: 0 of 0 symbols", none], None)
+    write_metrics(reports / "shapes", SHAPE_SCORES)
+    assert go("index-metrics", "--dir", "shapes") == ([f"{HEAD}: Scores of 3 functions."], None)
+    assert json.loads("\n".join(go("index-metrics", "--dir", "shapes", "--json")[0]))["symbols"] == 3
+    assert "3 functions with scores" in go("indexes")[0][0]
+    assert go("index-code", "--dir", "shapes")[0][-1] == "Scores of 3 functions."
+    size = "[cognitive 4, cyclomatic 12, ploc 90, mi -12.3]"
+    worst = go("symbols", "--sort", "mi", "--limit", "1")[0]
+    assert worst[0] == f"{HEAD}: 1 of 3 symbols" and worst[1].endswith(f"  {size}")
+    assert go("outline", "lib.rs")[0][2] == f"2-2  fn  size  {size}"
+    # A tree stays as short as it was
+    assert "cognitive" not in "".join(go("tree", "size")[0])
+    assert "HTTP 404" in go("index-metrics")[1]
 
 
 def test_similar_symbols_of_one(run):

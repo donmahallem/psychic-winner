@@ -80,6 +80,9 @@
   @if (similarNote(); as why) {
     <span>No similar symbols are shown. {{ why }}</span>
   }
+  @if (scoresNote(); as why) {
+    <span>No scores of functions are shown. {{ why }}</span>
+  }
   @if (loadingIndex(); as part) {
     <span>A new index is being loaded: {{ part }}</span>
   } @else if (failedIndex(); as failed) {
@@ -145,6 +148,7 @@
     [q]="q() ?? ''"
     [version]="version()"
     [pairs]="hasPairs()"
+    [scores]="hasScores()"
     [index]="indexId()"
   />
 } @else if (place() === 'crates') {

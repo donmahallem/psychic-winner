@@ -422,6 +422,9 @@ class CodeIndex(Base):
     # the note says why (empty too if there were no files of them)
     similar_json: Mapped[str] = mapped_column(Text, default="")
     similar_note: Mapped[str] = mapped_column(Text, default="")
+    # The same two about the scores of its functions
+    metrics_json: Mapped[str] = mapped_column(Text, default="", server_default="")
+    metrics_note: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
 class CodeFile(Base):
@@ -500,3 +503,20 @@ class CodeSimilar(Base):
     # The size of what was compared, and the share of equal text, 0 to 1
     line_count: Mapped[int] = mapped_column(Integer)
     same: Mapped[float] = mapped_column(Double)
+
+
+class CodeMetrics(Base):
+    """What rust-code-analysis says about a function. An index need not have any."""
+
+    __tablename__ = "code_metrics"
+    __table_args__ = (_CODE_TABLE,)
+
+    index_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    # The `n` of a symbol
+    n: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    cognitive: Mapped[int] = mapped_column(Integer)
+    cyclomatic: Mapped[int] = mapped_column(Integer)
+    # Lines with code
+    ploc: Mapped[int] = mapped_column(Integer)
+    # The maintainability index: lower is worse, and it can be below 0
+    mi: Mapped[float] = mapped_column(Double)

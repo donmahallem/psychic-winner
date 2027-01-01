@@ -14,6 +14,7 @@ import {
   INDEX,
   OUTLINE,
   PAIRS_INDEX,
+  SCORED_INDEX,
   TREE,
   TWO_INDEXES,
   symbol,
@@ -193,6 +194,47 @@ describe('the browser of the code', () => {
     expect(words(all('app-crate-view [data-symbol]')[0])).toContain(
       '10,878 symbols call or use it',
     );
+  });
+
+  it('lists the functions of a crate with the worst scores, by the one that is chosen', async () => {
+    const metrics = { cognitive: 661, cyclomatic: 638, ploc: 1727, mi: -160.9 };
+    await open('/code?crate=scx-num', SCORED_INDEX);
+    http.expectOne((r) => r.url === '/api/code/files').flush(FILES);
+    http.expectOne((r) => r.url === '/api/code/symbols' && !r.params.has('sort')).flush(TOP);
+    // They are asked for only once the index says that there are any
+    await settle();
+    http
+      .expectOne('/api/code/symbols?crate=scx-num&sort=cognitive&limit=10')
+      .flush([symbol(7, 'pair', { crate: 'scx-num', metrics })], {
+        headers: { 'X-Total-Count': '3081' },
+      });
+    await harness.fixture.whenStable();
+    const list = () => words(page.querySelector('app-crate-scores'));
+    expect(list()).toContain(
+      'cognitive 661, cyclomatic 638, 1,727 lines of code, maintainability index -160.9',
+    );
+    expect(list()).toContain('1 of 3,081 functions');
+    await click(all('app-crate-scores mat-chip-option button')[3]);
+    http.expectOne('/api/code/symbols?crate=scx-num&sort=mi&limit=10').flush([]);
+    await harness.fixture.whenStable();
+    expect(list()).toContain('The lowest is the worst');
+  });
+
+  it('shows the score of each function in an outline, if there are any', async () => {
+    await open(`/code?file=${encodeURIComponent(FILE)}`);
+    const metrics = { cognitive: 34, cyclomatic: 12, ploc: 88, mi: 14.2 };
+    const [first, second, ...rest] = OUTLINE.symbols;
+    http
+      .expectOne((r) => r.url === '/api/code/outline')
+      .flush({
+        ...OUTLINE,
+        symbols: [first, { ...second, metrics }, ...rest],
+      });
+    await harness.fixture.whenStable();
+    const [score, ...others] = all('app-file-outline [data-score]');
+    expect([words(score), others.length]).toEqual(['cognitive 34', 0]);
+    expect(score.getAttribute('title')).toContain('maintainability index 14.2');
+    expect(score.classList).toContain('hard');
   });
 
   it('lists the similar pairs of a crate, in pages', async () => {

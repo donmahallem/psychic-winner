@@ -3,7 +3,15 @@ import { Signal, effect, untracked } from '@angular/core';
 import { AddressChange } from '../../core/address';
 import { SYMBOL_PATH, symbolShape, symbolWords } from '../../core/look';
 import { CodeChange, CodeCrate, CodeFile, CodeSymbol, SymbolKind } from '../../core/models';
-import { changeWords, count, longName, similarMark, spanWords } from './code-model';
+import {
+  changeWords,
+  count,
+  isHard,
+  longName,
+  scoreWords,
+  similarMark,
+  spanWords,
+} from './code-model';
 
 // The browser of the code page: from the crates to a crate, to a file, to a symbol of it.
 
@@ -207,6 +215,10 @@ export interface OutlineRow {
   /** "2 similar, up to 89%", and "new" or "changed"; nothing for most. */
   similar: string;
   change: string;
+  /** "cognitive 34", and all four scores; nothing for what is no function or has none. */
+  score: string;
+  scores: string;
+  hard: boolean;
   way: AddressChange;
 }
 
@@ -239,6 +251,9 @@ export function outlineOf(symbols: readonly CodeSymbol[]): OutlineGroup[] {
       usedBy: `used by ${count(symbol.in)}`,
       similar: similarMark(symbol),
       change: changeWords(symbol.change),
+      score: symbol.metrics ? `cognitive ${count(symbol.metrics.cognitive)}` : '',
+      scores: scoreWords(symbol).join(', '),
+      hard: isHard(symbol),
       way: wayTo({ at: symbol.id }),
     });
   }

@@ -16,6 +16,7 @@ import {
   longName,
   markKind,
   relationWords,
+  scoreWords,
   similarWords,
   spanWords,
   symbolCount,
@@ -105,6 +106,14 @@ import { SymbolMark } from './symbol-mark';
         <dt>Calls or uses</dt>
         <dd>{{ refersTo() }}</dd>
       </div>
+      @if (scores(); as words) {
+        <div data-scores>
+          <dt>Complexity</dt>
+          @for (line of words; track line) {
+            <dd>{{ line }}</dd>
+          }
+        </div>
+      }
       @if (similar(); as words) {
         <div [attr.data-similar]="s.similar">
           <dt>Similar to it</dt>
@@ -218,6 +227,10 @@ export class SymbolFacts {
     return pair ? alikeWords(pair).map(asSentence) : [];
   });
   protected readonly similar = computed(() => similarWords(this.twig(), this.withSimilar()));
+  protected readonly scores = computed(() => {
+    const words = scoreWords(this.twig().symbol);
+    return words.length ? words.map(asSentence) : null;
+  });
   protected readonly lines = computed(() => spanWords(this.twig().symbol));
   protected readonly toCrate = computed(() => wayTo({ crate: this.twig().symbol.crate }));
   protected readonly toFile = computed(() => wayTo({ file: this.twig().symbol.path ?? '' }));

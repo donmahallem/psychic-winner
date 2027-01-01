@@ -221,6 +221,40 @@ CLI, with `--json` as everywhere: `index-code [--dir] [--no-wait]`, `symbols <wo
 [--crate] [--limit]`, `tree <symbol> [--up N] [--down N] [--kinds …] [--limit N] [--no-external]`,
 `callers <symbol>`, `callees <symbol>`. No source text in any answer.
 
+### Scores of functions (added 2027-01-01)
+
+An index can have the scores that rust-code-analysis gives to functions. It need not: without them
+everything else is as before, and no answer has the field. `code-index\metrics.py` finds the symbol
+that each function of the reports is (same name, same last line, begins within the symbol), and
+writes two more files into the index's folder:
+
+- `metrics.jsonl`, one array per line: `[n, cognitive, cyclomatic, ploc, mi]`. `n` is a symbol with
+  a file and has at most one line. The first three are whole numbers from 0 on. `ploc` counts the
+  lines with code. `mi` is the maintainability index as first defined: lower is worse, and it can be
+  below 0. Each is that of the function with its closures.
+- `metrics.json`: `{"format": 1, "commit", "built_at", "made_at", "tool", "counts": {"symbols",
+  "functions", …}, "files": {…}}`. `built_at` is that of the extraction whose `n` the lines use.
+
+The reports name no commit. So the tool writes nothing if the index lacks more than 2% of their
+functions. Of 64,922 functions in reports of the same commit it lacked 2, and the index of a commit
+of the day before lacked 35%. Of the index's 65,660 functions 64,920 have scores; the others are
+methods of traits without a body, functions written by a macro, and crates that the scan leaves out.
+
+In the tracker: table `code_metrics` (index, symbol, the four), and `metrics_json` and `metrics_note`
+at the index, all from migration 8. It is derived, left out of the backup, and removed with its index.
+
+| Address | Answer |
+|---|---|
+| `POST /api/code/index` | also reads these two files if they are in the folder. If something is wrong with them the index is loaded without, and `current.metrics_note` says why |
+| `POST /api/code/metrics` `{"dir": "code-index"}` | reads them into the index whose `built_at` they name (or the one given by `commit=`), in the place of those it has; answers `current.metrics`. Errors as for `POST /api/code/similar` |
+| `GET /api/code/index` | `current` and each of `indexes` have `"metrics": {"symbols", "functions", "tool", "made_at", "loaded_at"} \| null`, `current` also `"metrics_note": ""` |
+| every answer with symbols | a function with scores has `"metrics": {"cognitive", "cyclomatic", "ploc", "mi"}`; any other symbol lacks the field |
+| `GET /api/code/symbols?sort=cognitive` | only symbols with scores, the worst first: the highest, and for `sort=mi` the lowest. Also `cyclomatic` and `ploc`. With the other filters, and without words too |
+
+CLI: `index-metrics [--dir] [--commit]` (after `code-index\run_scores.ps1`), `symbols --sort cognitive`.
+`symbols` and `outline` end the line of a function with its scores. On the page they stand in the
+outline of a file, in the facts of a symbol, and in "Most complex functions" of a crate.
+
 ### Similar symbols (added 2026-12-31)
 
 Relations say what a function calls. They do not say that another function does nearly the same,

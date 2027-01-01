@@ -17,6 +17,7 @@ import {
   kindWords,
   lineWords,
   loadedPart,
+  isHard,
   longName,
   markKind,
   percent,
@@ -27,6 +28,7 @@ import {
   sameCommit,
   shortAlike,
   shownWords,
+  scoreWords,
   similarMark,
   similarWords,
   stepsFrom,
@@ -301,6 +303,20 @@ describe('the words for a symbol', () => {
     ]);
     // An answer without the score still says how many
     expect(mark(2)).toBe('2 similar');
+  });
+
+  it('says the scores of a function, and when it is hard to follow', () => {
+    const of = (cognitive: number, mi: number, ploc = 1290) => ({
+      ...TREE.root,
+      metrics: { cognitive, cyclomatic: 12, ploc, mi },
+    });
+    expect(scoreWords(of(34, -12.3))).toEqual([
+      'cognitive 34, cyclomatic 12',
+      '1,290 lines of code, maintainability index -12.3',
+    ]);
+    expect(scoreWords(of(0, 120, 1))[1]).toBe('1 line of code, maintainability index 120');
+    expect(scoreWords(TREE.root)).toEqual([]);
+    expect([of(24, 1), of(25, 1), TREE.root].map(isHard)).toEqual([false, true, false]);
   });
 
   it('says how one gets to see what is similar to a symbol', () => {
