@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { CodeSymbol } from '../../core/models';
-import { changeWords, homeOf, kindWords, markKind } from './code-model';
+import { changeWords, homeOf, kindWords, markKind, similarMark } from './code-model';
 import { SymbolMark } from './symbol-mark';
 
 /** A symbol to pick: its name, what it is and where, and its id in small to tell it by. */
@@ -16,6 +16,9 @@ import { SymbolMark } from './symbol-mark';
       <span class="kind">{{ ' ' + words() }}</span>
       @if (change(); as word) {
         <span class="change" [attr.data-change]="symbol().change">{{ ' ' + word }}</span>
+      }
+      @if (similar(); as words) {
+        <span class="kind" [attr.data-similar]="symbol().similar">{{ ', ' + words }}</span>
       }
       <span class="id">{{ ' ' + symbol().id }}</span>
     </span>
@@ -63,4 +66,5 @@ export class SymbolLine {
   protected readonly home = computed(() => homeOf(this.symbol(), this.symbol()));
   protected readonly words = computed(() => kindWords(this.symbol()));
   protected readonly change = computed(() => changeWords(this.symbol().change));
+  protected readonly similar = computed(() => similarMark(this.symbol()));
 }

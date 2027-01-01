@@ -980,7 +980,8 @@ def _heads(response: Response, index: Loaded, total: int) -> None:
 
 def _symbols(db: Session, index, ns: Iterable[int]) -> dict[int, dict]:
     """The symbols with these numbers as the answers show them. `owner` is there only if it has one,
-    `similar` is how many symbols are like it."""
+    `similar` is how many symbols are like it, and `similar_score` the score of the most alike of
+    them, from 0 to 1: it is there only if there is one."""
     similar = _pairs(db, index).of
     rows = db.execute(
         select(SYMBOL, FILE.c.path)
@@ -1005,7 +1006,9 @@ def _symbols(db: Session, index, ns: Iterable[int]) -> dict[int, dict]:
             "doc": r.doc,
             "in": r.refs_in,
             "out": r.refs_out,
-            "similar": len(similar.get(r.n, ())),
+            "similar": len(alike := similar.get(r.n, ())),
+            # The most alike comes first
+            **({"similar_score": alike[0].score} if alike else {}),
         }
         for r in rows
     }
@@ -1124,7 +1127,7 @@ def symbols(
     `kind`, `crate` and `origin` take several values with commas. `origin` is `scx`, `generated`
     (written by a derive or a macro in a crate of scx), `std` or `crate` (from a registry);
     `external=false` leaves all but `scx` out. `similar=1` leaves only those that have a similar
-    symbol; the field `similar` says how many. The header `X-Total-Count` says how many pass the
+    symbol; the field `similar` says how many, `similar_score` how alike the nearest is. The header `X-Total-Count` says how many pass the
     filters in all, `X-Code-Commit` and `X-Code-Built-At` which index answered."""
     hits = _search(_all(db, index).entries, q)
     if kinds := set(core._csv(kind)):

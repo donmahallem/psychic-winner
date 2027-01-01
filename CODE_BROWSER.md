@@ -262,7 +262,9 @@ the pairs were loaded.
 
 Every symbol in every answer has `similar`, the number of symbols similar to it (0 for most), as
 it has `in` and `out`. That is how a node of the tree or a row of an outline shows that there is
-something to look at.
+something to look at. A symbol that has any also has `similar_score`, the score of the nearest of
+them (0 to 1, by whichever scan). The outline, the search and the facts of a symbol show it as
+"2 similar, up to 89%", the CLI as `(2 similar, up to 0.89)`.
 
 CLI: `index-similar [--dir]` (after `code-index\run_similar.ps1`), `similar <symbol>` (one line
 for each: score, by what, lines, equal text, kind, id, place), `similar` without a symbol with

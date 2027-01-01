@@ -27,6 +27,7 @@ import {
   sameCommit,
   shortAlike,
   shownWords,
+  similarMark,
   similarWords,
   stepsFrom,
   stepsToAddress,
@@ -288,11 +289,27 @@ describe('the words for a symbol', () => {
     );
   });
 
+  it('says beside a symbol how many are similar to it, and how alike the nearest is', () => {
+    const mark = (similar: number, similar_score?: number) =>
+      similarMark({ ...TREE.root, similar, similar_score });
+    expect([mark(0), mark(1, 0.886), mark(2, 0.886), mark(2, 1), mark(1, 0.999)]).toEqual([
+      '',
+      '1 similar, 89%',
+      '2 similar, up to 89%',
+      '2 similar, up to 100%',
+      '1 similar, 99%',
+    ]);
+    // An answer without the score still says how many
+    expect(mark(2)).toBe('2 similar');
+  });
+
   it('says how one gets to see what is similar to a symbol', () => {
     const say = (key: string, shown = true) => similarWords(twig(SIMILAR_TREE, key), shown);
-    expect(say(MIDDLE)).toBe('3 symbols');
-    expect(say(MIDDLE, false)).toBe('3 symbols. Switch similar symbols on to see them');
-    expect(say('up:2')).toBe('2 symbols. Put it in the middle to see them.');
+    expect(say(MIDDLE)).toBe('3 symbols, the nearest 93% alike');
+    expect(say(MIDDLE, false)).toBe(
+      '3 symbols, the nearest 93% alike. Switch similar symbols on to see them',
+    );
+    expect(say('up:2')).toBe('2 symbols, the nearest 89% alike. Put it in the middle to see them.');
     expect(say('up:3')).toBe('');
     expect(say('similar:7')).toBe('');
     expect(say('similar:8')).toBe(

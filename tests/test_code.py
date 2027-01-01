@@ -835,9 +835,13 @@ def test_every_symbol_says_how_many_are_like_it(client, index):
     c, load = index
     load(SHAPES, SHAPE_CALLS, similar=[*SHAPE_PAIRS[:2], [1, 2, "token", 1, 1, 1]])
     counts = {0: 1, 1: 2, 2: 1, 3: 0, 4: 0}
+    # Of the nearest, by whichever scan; a symbol without a similar one has no score
+    scores = {0: 0.9, 1: 1.0, 2: 1.0, 3: None, 4: None}
 
     def check(symbols, ns):
-        assert {s["n"]: s["similar"] for s in symbols} == {n: counts[n] for n in ns}
+        found = {s["n"]: (s["similar"], s.get("similar_score")) for s in symbols}
+        assert found == {n: (counts[n], scores[n]) for n in ns}
+        assert all(("similar_score" in s) == (s["similar"] > 0) for s in symbols)
 
     check(c.get("/api/code/symbols").json(), counts)
     check([c.get("/api/code/symbol", params={"id": "size"}).json()], [1])

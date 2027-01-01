@@ -179,6 +179,7 @@ describe('the outline of a file', () => {
     const symbols = OUTLINE.symbols.map((one, i) => ({
       ...one,
       similar: i === 3 || i === 5 ? 2 : 0,
+      similar_score: i === 3 || i === 5 ? 0.91 : undefined,
       change: i === 5 ? ('added' as const) : ('' as const),
     }));
     const groups = outlineOf(symbols);
@@ -187,7 +188,7 @@ describe('the outline of a file', () => {
     expect(names({ alike: true })).toEqual(['name', 'chain']);
     expect(names({ alike: true, changed: true })).toEqual(['chain']);
     const [, , , last] = groups;
-    expect([last.rows[0].similar, last.rows[0].change]).toEqual(['2 similar', 'new']);
+    expect([last.rows[0].similar, last.rows[0].change]).toEqual(['2 similar, up to 91%', 'new']);
   });
 
   it('says which kinds there are', () => {
