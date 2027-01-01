@@ -10,6 +10,7 @@
     GET  /api/code/outline?file=grid.rs every symbol of a file
     POST /api/code/similar              loads the pairs of similar symbols into the index in use
     GET  /api/code/similar?id=close_end the symbols that are like one; without `id` the pairs
+    POST /api/code/metrics              loads the scores of functions into the index in use
     GET  /api/code/diff                 how many symbols changed between two commits
     GET  /api/code/diff/symbols         which, and /api/code/diff/symbol?id= what changed around one
     DELETE /api/code/index?commit=      removes the index of a commit
@@ -21,8 +22,9 @@ answers (6).
 
 The search reads no table: what it looks at stays in memory (`Kept`), about 50 MB for 100,000
 symbols. A word such as `scx` is in the id of every symbol, and the page asks after each letter. The
-few thousand pairs of similar symbols stay there too (`Pairs`), as every answer counts them. Both
-are there for the newest commit and for at most one other. What differs between two commits is
+few thousand pairs of similar symbols stay there too (`Pairs`), as every answer counts them, and the
+scores of functions once somebody sorts by one. All are there for the newest commit and for at most
+one other. What differs between two commits is
 worked out once (`Diff`) and kept until one of the two indexes goes.
 
 A load writes through the engine and never through a `Session`: `kept.py` drops what it keeps at
@@ -37,6 +39,7 @@ from functools import cache
 import hashlib
 from itertools import batched
 import json
+from math import isfinite
 import os
 from pathlib import Path
 import re
@@ -53,17 +56,18 @@ from sqlalchemy.orm import Session
 
 from . import main as core
 from .db import get_db
-from .models import CodeEdge, CodeFile, CodeIndex, CodeSimilar, CodeSymbol
+from .models import CodeEdge, CodeFile, CodeIndex, CodeMetrics, CodeSimilar, CodeSymbol
 
 router = APIRouter()
 
 INDEX, FILE = CodeIndex.__table__, CodeFile.__table__
 SYMBOL, EDGE = CodeSymbol.__table__, CodeEdge.__table__
-SIMILAR = CodeSimilar.__table__
+SIMILAR, METRICS = CodeSimilar.__table__, CodeMetrics.__table__
 
 FORMAT = 1
 FILE_NAMES = ("meta.json", "files.jsonl", "symbols.jsonl", "edges.jsonl")
 SIMILAR_NAMES = ("similar.json", "similar.jsonl")
+METRICS_NAMES = ("metrics.json", "metrics.jsonl")
 COUNTS = ("files", "symbols", "external_symbols", "edges")
 SYMBOL_KINDS = frozenset("fn struct enum union trait type const static mod macro variant other".split())
 EDGE_KINDS = ("calls", "uses", "implements")
@@ -72,6 +76,8 @@ EDGE_KINDS = ("calls", "uses", "implements")
 ORIGINS = ("scx", "generated", "std", "crate")
 # The scans that find two symbols alike: by a model of what they do, or by runs of equal tokens
 SIMILAR_KINDS = ("semantic", "token")
+# The scores of a function, as the answers name them. Of `mi` the lowest is the worst.
+SCORES = ("cognitive", "cyclomatic", "ploc", "mi")
 
 CHANGES = ("added", "removed", "changed")
 
@@ -101,7 +107,7 @@ class BadIndex(ValueError):
 
 
 class OtherExtraction(BadIndex):
-    """The pairs of similar symbols name the symbols of another extraction than the index."""
+    """Pairs of similar symbols, or scores, name the symbols of another extraction than the index."""
 
 
 def words_of(name: str) -> list[str]:
@@ -254,15 +260,29 @@ def _read(eng: Engine, index_id: int, folder: Path, meta: dict) -> None:
     same("edges", edges)
 
 
+def _same_extraction(meta: dict, built_at: str, what: str) -> None:
+    if _built_at(meta) != built_at:
+        raise OtherExtraction(
+            f"The {what} in the folder belong to the extraction of {_built_at(meta) or 'an unknown time'}, "
+            f"the index is that of {built_at or 'an unknown time'}."
+        )
+
+
+def _outside(eng: Engine, index_id: int, ns: Iterable[int]) -> dict[int, bool]:
+    """Of these symbols those that the index has, and whether each is an outside one."""
+    outside: dict[int, bool] = {}
+    with eng.connect() as conn:
+        for some in batched(ns, BATCH):
+            found = select(SYMBOL.c.n, SYMBOL.c.external).where(SYMBOL.c.index_id == index_id, SYMBOL.c.n.in_(some))
+            outside |= {n: external for n, external in conn.execute(found)}
+    return outside
+
+
 def _read_similar(eng: Engine, index_id: int, built_at: str, folder: Path) -> dict:
     """Puts the pairs of similar symbols in the place of those that the index has, or changes
     nothing and raises what is wrong. Returns what the index says about them from now on."""
     meta = read_meta(folder, "similar.json", ("pairs",))
-    if _built_at(meta) != built_at:
-        raise OtherExtraction(
-            f"The pairs in the folder belong to the extraction of {_built_at(meta) or 'an unknown time'}, "
-            f"the index is that of {built_at or 'an unknown time'}."
-        )
+    _same_extraction(meta, built_at, "pairs")
     have = set()
 
     def similar_row(_: int, r) -> dict:
@@ -288,11 +308,7 @@ def _read_similar(eng: Engine, index_id: int, built_at: str, folder: Path) -> di
     if len(rows) != meta["counts"]["pairs"]:
         raise BadIndex(f"similar.json counts {meta['counts']['pairs']} pairs, similar.jsonl has {len(rows)} lines")
     named = sorted({n for a, b, _ in have for n in (a, b)})
-    outside: dict[int, bool] = {}
-    with eng.connect() as conn:
-        for some in batched(named, BATCH):
-            found = select(SYMBOL.c.n, SYMBOL.c.external).where(SYMBOL.c.index_id == index_id, SYMBOL.c.n.in_(some))
-            outside |= {n: external for n, external in conn.execute(found)}
+    outside = _outside(eng, index_id, named)
     for i, r in enumerate(rows):
         for n in (r["a"], r["b"]):
             if outside.get(n, True):
@@ -319,20 +335,66 @@ def _read_similar(eng: Engine, index_id: int, built_at: str, folder: Path) -> di
     return about
 
 
-def _read_similar_beside(eng: Engine, index_id: int, built_at: str, folder: Path) -> None:
-    """The pairs that lie in the folder of an index. The index is of use without them, so whatever
-    is wrong with them becomes a note."""
-    if not any((folder / name).is_file() for name in SIMILAR_NAMES):
-        return
-    try:
-        _read_similar(eng, index_id, built_at, folder)
-    except Exception as e:  # noqa: BLE001  (whatever it was, the note has to say so)
-        note = _reason(e)
-        if isinstance(e, OtherExtraction):
-            note += " Run code-index\\run_similar.ps1."
-        print(f"[code] load {index_id}, no similar symbols: {note}", flush=True)
-        with eng.begin() as conn:
-            conn.execute(update(INDEX).where(INDEX.c.id == index_id).values(similar_note=note))
+def _read_metrics(eng: Engine, index_id: int, built_at: str, folder: Path) -> dict:
+    """Puts the scores of functions in the place of those that the index has, or changes nothing and
+    raises what is wrong. Returns what the index says about them from now on."""
+    meta = read_meta(folder, "metrics.json", ("symbols",))
+    _same_extraction(meta, built_at, "scores")
+    have = set()
+
+    def metrics_row(_: int, r) -> dict:
+        n, cognitive, cyclomatic, ploc, mi = r
+        if _number(n) in have:
+            raise ValueError(f"symbol {n} has a line already")
+        if isinstance(mi, bool) or not isinstance(mi, int | float) or not isfinite(mi):
+            raise ValueError(f"{mi!r} is not a number")
+        have.add(n)
+        counts = {"cognitive": _number(cognitive), "cyclomatic": _number(cyclomatic), "ploc": _number(ploc)}
+        return {"index_id": index_id, "n": n, **counts, "mi": mi}
+
+    rows = list(_rows(folder / "metrics.jsonl", metrics_row))
+    if len(rows) != meta["counts"]["symbols"]:
+        raise BadIndex(f"metrics.json counts {meta['counts']['symbols']} symbols, metrics.jsonl has {len(rows)} lines")
+    outside = _outside(eng, index_id, sorted(have))
+    for i, r in enumerate(rows):
+        if outside.get(r["n"], True):
+            what = "has no file" if r["n"] in outside else "is not in the index"
+            raise BadIndex(f"metrics.jsonl, line {i + 1}: symbol {r['n']} {what}")
+
+    about = {
+        "symbols": len(rows),
+        "functions": meta["counts"].get("functions"),
+        "tool": str(meta.get("tool") or ""),
+        "made_at": meta.get("made_at"),
+        "loaded_at": _utc(_now()),
+    }
+    with eng.begin() as conn:
+        conn.execute(delete(METRICS).where(METRICS.c.index_id == index_id))
+        for batch in batched(rows, BATCH):
+            conn.execute(insert(METRICS), list(batch))
+        noted = {"metrics_json": json.dumps(about), "metrics_note": ""}
+        conn.execute(update(INDEX).where(INDEX.c.id == index_id).values(noted))
+    return about
+
+
+def _read_beside(eng: Engine, index_id: int, built_at: str, folder: Path) -> None:
+    """The pairs of similar symbols and the scores that lie in the folder of an index. It is of use
+    without them, so whatever is wrong with them becomes a note."""
+    for names, read, what, column, tool in (
+        (SIMILAR_NAMES, _read_similar, "similar symbols", "similar_note", "run_similar.ps1"),
+        (METRICS_NAMES, _read_metrics, "scores", "metrics_note", "run_scores.ps1"),
+    ):
+        if not any((folder / name).is_file() for name in names):
+            continue
+        try:
+            read(eng, index_id, built_at, folder)
+        except Exception as e:  # noqa: BLE001  (whatever it was, the note has to say so)
+            note = _reason(e)
+            if isinstance(e, OtherExtraction):
+                note += f" Run code-index\\{tool}."
+            print(f"[code] load {index_id}, no {what}: {note}", flush=True)
+            with eng.begin() as conn:
+                conn.execute(update(INDEX).where(INDEX.c.id == index_id).values({column: note}))
 
 
 # ─────────────────────────── one load ───────────────────────────
@@ -378,7 +440,7 @@ def load(eng: Engine, index_id: int, folder: Path, meta: dict) -> bool:
     try:
         _clear_leftovers(eng)
         _read(eng, index_id, folder, meta)
-        _read_similar_beside(eng, index_id, _built_at(meta), folder)
+        _read_beside(eng, index_id, _built_at(meta), folder)
         _make_ready(eng, index_id)
     except Exception as e:  # noqa: BLE001  (whatever it was, the row has to say so)
         print(f"[code] load {index_id} failed: {_reason(e)}", flush=True)
@@ -408,6 +470,7 @@ class Loaded(NamedTuple):
     built_at: str
     loaded_at: datetime
     similar_json: str
+    metrics_json: str
     # The one that answers if no commit is named
     default: bool
 
@@ -454,7 +517,13 @@ def _clear_leftovers(eng: Engine) -> None:
         ).all()
     for index_id in ids:
         _forget(index_id)
-        for table, key in ((SIMILAR, SIMILAR.c.a), (EDGE, EDGE.c.src), (SYMBOL, SYMBOL.c.n), (FILE, FILE.c.n)):
+        for table, key in (
+            (METRICS, METRICS.c.n),
+            (SIMILAR, SIMILAR.c.a),
+            (EDGE, EDGE.c.src),
+            (SYMBOL, SYMBOL.c.n),
+            (FILE, FILE.c.n),
+        ):
             mine = table.c.index_id == index_id
             more = True
             while more:
@@ -496,13 +565,14 @@ def _folder(name: str, needed: tuple[str, ...] = FILE_NAMES) -> Path:
     try:
         root = core.REPORTS_DIR.resolve()
         folder = (root / name).resolve()
-        paths = {f: (folder / f).resolve() for f in (*FILE_NAMES, *SIMILAR_NAMES)}
+        paths = {f: (folder / f).resolve() for f in (*FILE_NAMES, *SIMILAR_NAMES, *METRICS_NAMES)}
     except (OSError, RuntimeError, ValueError):
         raise outside from None
     if folder == root or not all(p.is_relative_to(root) for p in (folder, *paths.values())):
         raise outside
     if missing := [f for f in needed if not paths[f].is_file()]:
-        tool = "code-index\\run_similar.ps1" if needed == SIMILAR_NAMES else "The tool `code-index`"
+        tools = {SIMILAR_NAMES: "code-index\\run_similar.ps1", METRICS_NAMES: "code-index\\run_scores.ps1"}
+        tool = tools.get(needed, "The tool `code-index`")
         raise HTTPException(404, f"'{name}' has no {', '.join(missing)}. {tool} writes them.")
     return folder
 
@@ -524,6 +594,8 @@ def _index_out(r, default: bool) -> dict:
         "counts": {name: getattr(r, name) for name in COUNTS},
         "similar": json.loads(r.similar_json) if r.similar_json else None,
         "similar_note": r.similar_note,
+        "metrics": json.loads(r.metrics_json) if r.metrics_json else None,
+        "metrics_note": r.metrics_note,
     }
 
 
@@ -557,7 +629,8 @@ def load_index(payload: CodeIndexIn | None = None):
 
     The pairs of similar symbols are read with it if `similar.json` and `similar.jsonl` lie in the
     folder and belong to this extraction (`built_at`). If they cannot be read, the index is loaded
-    without them, and its `similar_note` says why."""
+    without them, and its `similar_note` says why. The same goes for the scores of functions in
+    `metrics.json` and `metrics.jsonl`, and for `metrics_note`."""
     name = (payload or CodeIndexIn()).dir
     folder = _folder(name)
     try:
@@ -597,7 +670,28 @@ def load_similar(response: Response, payload: CodeIndexIn | None = None, commit:
     404 without an index or without the files; 409 if they belong to another extraction than the
     index, or while an index loads; 422 if the folder lies outside the reports or a line does not
     fit. After an error the index has the pairs that it had."""
-    folder = _folder((payload or CodeIndexIn()).dir, SIMILAR_NAMES)
+    return _load_beside(response, payload, commit, SIMILAR_NAMES, "pairs", _read_similar)
+
+
+@router.post("/api/code/metrics")
+def load_metrics(response: Response, payload: CodeIndexIn | None = None, commit: str | None = None):
+    """Reads `metrics.json` and `metrics.jsonl` of a folder under the reports, the scores that
+    rust-code-analysis gives to functions, into the index they belong to, in the place of those it
+    has. Answers what `GET /api/code/index` then has under its `metrics`. An index needs none. Which
+    index it is, and the errors, are as for `POST /api/code/similar`."""
+    return _load_beside(response, payload, commit, METRICS_NAMES, "symbols", _read_metrics)
+
+
+def _load_beside(
+    response: Response,
+    payload: CodeIndexIn | None,
+    commit: str | None,
+    names: tuple[str, str],
+    counted: str,
+    read: Callable[[Engine, int, str, Path], dict],
+) -> dict:
+    """Two files that belong to an index that is loaded: `names`, the first of which counts `counted`."""
+    folder = _folder((payload or CodeIndexIn()).dir, names)
     if not _busy.acquire(blocking=False):
         raise HTTPException(409, BUSY)
     try:
@@ -605,14 +699,15 @@ def load_similar(response: Response, payload: CodeIndexIn | None = None, commit:
             rows = _loaded(conn)
         index = _choose(rows, commit)
         if not commit:
-            built_at = _built_at(read_meta(folder, "similar.json", ("pairs",)))
+            built_at = _built_at(read_meta(folder, names[0], (counted,)))
             index = next((r for r in rows if r.built_at == built_at), index)
-        about = _read_similar(core.engine, index.id, index.built_at, folder)
-        _heads(response, index, about["pairs"])
+        about = read(core.engine, index.id, index.built_at, folder)
+        _heads(response, index, about[counted])
         return about
     except OtherExtraction as e:
+        what = "pairs" if names == SIMILAR_NAMES else "scores"
         ways = (
-            "`python cli.py index-code` loads the extraction in the folder, with its pairs if they are "
+            f"`python cli.py index-code` loads the extraction in the folder, with its {what} if they are "
             "of the same one; code-index\\run_index.ps1 makes a new one."
         )
         raise HTTPException(409, f"{e} {ways}") from None
@@ -779,7 +874,7 @@ class _Shelf:
             self.held = {slot: x for slot, x in self.held.items() if x[0][0] != index_id}
 
 
-_kept, _kept_pairs = _Shelf(), _Shelf()
+_kept, _kept_pairs, _kept_scores = _Shelf(), _Shelf(), _Shelf()
 _diffs: dict[tuple, Diff] = {}
 _comparing = threading.Lock()
 
@@ -788,6 +883,7 @@ def _forget(index_id: int) -> None:
     """An index is gone, and with it what was kept of it."""
     _kept.forget(index_id)
     _kept_pairs.forget(index_id)
+    _kept_scores.forget(index_id)
     with _comparing:
         for key in [k for k in _diffs if index_id in (k[0], k[2])]:
             del _diffs[key]
@@ -826,6 +922,18 @@ def _pairs(db: Session | Connection, index: Loaded) -> Pairs:
         return Pairs([], {})
     # The text says when they were loaded, so it differs after every load of new ones
     return _kept_pairs.get(index, (index.id, index.similar_json), lambda: _read_pairs(db, index.id))
+
+
+def _ranks(db: Session | Connection, index: Loaded, score: str) -> dict[int, float]:
+    """This score of every function that has any, by its number, such that the highest is the worst."""
+    if not index.metrics_json:
+        return {}
+
+    def read() -> dict[str, dict[int, float]]:
+        rows = db.execute(select(METRICS).where(METRICS.c.index_id == index.id)).all()
+        return {s: {r.n: -r.mi if s == "mi" else getattr(r, s) for r in rows} for s in SCORES}
+
+    return _kept_scores.get(index, (index.id, index.metrics_json), read)[score]
 
 
 def _read_pairs(db: Session | Connection, index_id: int) -> Pairs:
@@ -981,11 +1089,12 @@ def _heads(response: Response, index: Loaded, total: int) -> None:
 def _symbols(db: Session, index, ns: Iterable[int]) -> dict[int, dict]:
     """The symbols with these numbers as the answers show them. `owner` is there only if it has one,
     `similar` is how many symbols are like it, and `similar_score` the score of the most alike of
-    them, from 0 to 1: it is there only if there is one."""
+    them, from 0 to 1: it is there only if there is one. So are the `metrics` of a function."""
     similar = _pairs(db, index).of
     rows = db.execute(
-        select(SYMBOL, FILE.c.path)
+        select(SYMBOL, FILE.c.path, *(METRICS.c[s] for s in SCORES))
         .outerjoin(FILE, and_(FILE.c.index_id == SYMBOL.c.index_id, FILE.c.n == SYMBOL.c.file))
+        .outerjoin(METRICS, and_(METRICS.c.index_id == SYMBOL.c.index_id, METRICS.c.n == SYMBOL.c.n))
         .where(SYMBOL.c.index_id == index.id, SYMBOL.c.n.in_(list(ns)))
     )
     return {
@@ -1009,6 +1118,7 @@ def _symbols(db: Session, index, ns: Iterable[int]) -> dict[int, dict]:
             "similar": len(alike := similar.get(r.n, ())),
             # The most alike comes first
             **({"similar_score": alike[0].score} if alike else {}),
+            **({"metrics": {s: getattr(r, s) for s in SCORES}} if r.cognitive is not None else {}),
         }
         for r in rows
     }
@@ -1106,6 +1216,7 @@ def symbols(
     external: bool | None = None,
     origin: str | None = None,
     similar: bool = False,
+    sort: Literal["cognitive", "cyclomatic", "ploc", "mi"] | None = None,
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     index: Loaded = Depends(_asked),
@@ -1127,8 +1238,10 @@ def symbols(
     `kind`, `crate` and `origin` take several values with commas. `origin` is `scx`, `generated`
     (written by a derive or a macro in a crate of scx), `std` or `crate` (from a registry);
     `external=false` leaves all but `scx` out. `similar=1` leaves only those that have a similar
-    symbol; the field `similar` says how many, `similar_score` how alike the nearest is. The header `X-Total-Count` says how many pass the
-    filters in all, `X-Code-Commit` and `X-Code-Built-At` which index answered."""
+    symbol; the field `similar` says how many, `similar_score` how alike the nearest is. `sort` names
+    a score of functions and leaves only the symbols that have `metrics`, the worst first: the highest,
+    and for `mi` the lowest. The header `X-Total-Count` says how many pass the filters in all,
+    `X-Code-Commit` and `X-Code-Built-At` which index answered."""
     hits = _search(_all(db, index).entries, q)
     if kinds := set(core._csv(kind)):
         hits = [e for e in hits if e.kind in kinds]
@@ -1141,6 +1254,10 @@ def symbols(
     if similar:
         alike = _pairs(db, index).of
         hits = [e for e in hits if e.n in alike]
+    if sort:
+        rank = _ranks(db, index, sort)
+        # Equal ones stay in the order in which they were found
+        hits = sorted((e for e in hits if e.n in rank), key=lambda e: -rank[e.n])
     ns = [e.n for e in hits[offset : offset + limit]]
     found = _symbols(db, index, ns)
     _mark(diff, found.values())

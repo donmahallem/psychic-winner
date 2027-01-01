@@ -373,8 +373,22 @@ export interface CodeSymbol {
   similar: number;
   /** How alike the most similar of them is, 0 to 1. Only where there is one. */
   similar_score?: number;
+  /** Only for a function, and only if the index has scores: it need not. */
+  metrics?: CodeScores;
   /** Only where a commit to compare with was named: what happened to it since. */
   change?: CodeChange | '';
+}
+
+/** What rust-code-analysis says about a function. */
+export interface CodeScores {
+  /** How hard it is to follow: branches, and more for each level they are nested. */
+  cognitive: number;
+  /** The number of ways through it. */
+  cyclomatic: number;
+  /** Lines with code, without blank ones and comments. */
+  ploc: number;
+  /** The maintainability index: lower is worse, and it can be below 0. */
+  mi: number;
 }
 
 /** What happened to a symbol between two commits. Its text counts, not its place. */
@@ -518,6 +532,15 @@ export interface CodePairs {
   loaded_at: string;
 }
 
+/** The scores that an index has: of how many of its functions, and when they were made. */
+export interface CodeScored {
+  symbols: number;
+  functions: number | null;
+  tool: string;
+  made_at: string;
+  loaded_at: string;
+}
+
 /** One index that is loaded: scx's symbols at one commit. */
 export interface CodeIndex {
   id: number;
@@ -529,6 +552,7 @@ export interface CodeIndex {
   loaded_at: string;
   counts: CodeAmounts & { external_symbols: number };
   similar: CodePairs | null;
+  metrics: CodeScored | null;
   /** It answers when no commit is named. Only the newest is. */
   default?: boolean;
 }
@@ -548,6 +572,9 @@ export interface CodeIndexState {
     similar: CodePairs | null;
     /** Why there are no pairs although some were there to load, or nothing. */
     similar_note: string;
+    metrics: CodeScored | null;
+    /** The same for the scores of functions. */
+    metrics_note: string;
   } | null;
   /** The newest commit first. */
   indexes: CodeIndex[];

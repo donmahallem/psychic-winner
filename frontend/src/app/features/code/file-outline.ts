@@ -117,7 +117,7 @@ import { SymbolMark } from './symbol-mark';
         @if (group.owner) {
           <h3>{{ group.owner }}</h3>
         }
-        <ul [class.inside]="group.owner">
+        <ul [class.inside]="group.owner" [class.scored]="scored()">
           @for (row of group.rows; track row.symbol.n) {
             <li class="row" [attr.data-change]="row.symbol.change || null">
               <svg class="mark" viewBox="0 0 16 16" role="img" [attr.aria-label]="row.kind">
@@ -141,6 +141,15 @@ import { SymbolMark } from './symbol-mark';
                     <span [attr.data-similar]="row.symbol.similar">{{ row.similar }}</span>
                   }
                 </span>
+              }
+              @if (row.score) {
+                &ngsp;<span
+                  class="score"
+                  [class.hard]="row.hard"
+                  [attr.data-score]="row.symbol.metrics?.cognitive"
+                  [title]="row.scores"
+                  >{{ row.score }}</span
+                >
               }
             </li>
           }
@@ -222,6 +231,11 @@ import { SymbolMark } from './symbol-mark';
         auto 11rem 6.5rem;
       padding-block: 0.1rem;
     }
+    .scored .row {
+      grid-template:
+        'mark name sig news score lines used' auto / 1em minmax(0, 15rem) minmax(0, 1fr)
+        auto 7rem 11rem 6.5rem;
+    }
     .row:hover {
       background: var(--panel);
     }
@@ -255,13 +269,21 @@ import { SymbolMark } from './symbol-mark';
       white-space: nowrap;
     }
     .lines,
-    .used {
+    .used,
+    .score {
       @include tokens.quiet;
       text-align: end;
       white-space: nowrap;
     }
     .lines {
       grid-area: lines;
+    }
+    .score {
+      grid-area: score;
+    }
+    .hard {
+      color: var(--ink);
+      font-weight: 600;
     }
     .used {
       grid-area: used;
@@ -287,6 +309,12 @@ import { SymbolMark } from './symbol-mark';
           '. sig lines' auto
           '. news news' auto / 1em minmax(0, 1fr) auto;
         padding-block: 0.25rem;
+      }
+      .scored .row {
+        grid-template:
+          'mark name used' auto
+          '. sig lines' auto
+          '. news score' auto / 1em minmax(0, 1fr) auto;
       }
     }
   `,
@@ -327,6 +355,10 @@ export class FileOutline {
       })) ?? null,
   );
 
+  /** Whether any function of the file has scores: only then is there a place for them. */
+  protected readonly scored = computed(
+    () => !!this.answer()?.symbols.some((symbol) => symbol.metrics),
+  );
   protected readonly kinds = computed(() => kindsIn(this.answer()?.symbols ?? []));
   private readonly all = computed(() => outlineOf(this.answer()?.symbols ?? []));
 

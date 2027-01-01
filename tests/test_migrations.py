@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import schema
 from app.backup import dump, restore, write_backup
 from app.db import Base
-from app.models import CodeEdge, CodeIndex, CodeSimilar, Finding, Lead
+from app.models import CodeEdge, CodeIndex, CodeMetrics, CodeSimilar, Finding, Lead
 from app.schema import LATEST, SchemaTooNew, current_version, upgrade
 
 NOTES = """# bugs-0011: Pick reaches too far
@@ -244,7 +244,7 @@ def test_a_backup_restores_into_an_empty_database(tmp_path, migrated_before):
         restore(back, data)
 
 
-CODE_TABLES = {"code_index", "code_files", "code_symbols", "code_edges", "code_similar"}
+CODE_TABLES = {"code_index", "code_files", "code_symbols", "code_edges", "code_similar", "code_metrics"}
 
 
 def add_code_rows(eng) -> None:
@@ -254,8 +254,10 @@ def add_code_rows(eng) -> None:
         conn.execute(CodeEdge.__table__.insert().values(edge))
         pair = {"index_id": 1, "a": 0, "b": 1, "kind": "token", "score": 0.93, "line_count": 9, "same": 0.5}
         conn.execute(CodeSimilar.__table__.insert().values(pair))
-        row = conn.execute(text("SELECT commit_date, similar_json, similar_note FROM code_index")).one()
-        assert tuple(row) == ("", "", "")
+        scores = {"index_id": 1, "n": 0, "cognitive": 31, "cyclomatic": 9, "ploc": 40, "mi": -12.5}
+        conn.execute(CodeMetrics.__table__.insert().values(scores))
+        columns = "commit_date, similar_json, similar_note, metrics_json, metrics_note"
+        assert tuple(conn.execute(text(f"SELECT {columns} FROM code_index")).one()) == ("",) * 5
 
 
 def test_schema_6_gets_the_tables_of_the_code_index(tmp_path, monkeypatch):
@@ -268,14 +270,40 @@ def test_schema_6_gets_the_tables_of_the_code_index(tmp_path, monkeypatch):
     assert current_version(eng) == 6 and not CODE_TABLES & set(inspect(eng).get_table_names())
     before = dump(eng)["tables"]
 
-    assert upgrade(eng, tmp_path / "b7") == [7]
+    assert upgrade(eng, tmp_path / "b7") == [7, 8]
     assert CODE_TABLES <= set(inspect(eng).get_table_names())
     after = dump(eng)["tables"]
-    assert [r["version"] for r in after.pop("schema_migrations")] == [1, 2, 3, 4, 5, 6, 7]
+    assert [r["version"] for r in after.pop("schema_migrations")] == [1, 2, 3, 4, 5, 6, 7, 8]
     before.pop("schema_migrations")
     assert after == before
     # The tables work: what the models say is what the database has
     add_code_rows(eng)
+
+
+def test_schema_7_keeps_its_indexes_and_can_take_scores(tmp_path, monkeypatch):
+    eng = old_database(tmp_path / "old.db")
+    monkeypatch.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:7])
+    monkeypatch.setattr(schema, "LATEST", 7)
+    upgrade(eng, tmp_path / "b")
+    # As version 7 made them: without the table of the scores and the two columns
+    Base.metadata.drop_all(eng, tables=[Base.metadata.tables["code_metrics"]])
+    with eng.begin() as conn:
+        for column in ("metrics_json", "metrics_note"):
+            conn.execute(text(f"ALTER TABLE code_index DROP COLUMN {column}"))
+        conn.execute(
+            text(
+                "INSERT INTO code_index (state, commit_sha, commit_date, commit_subject, built_at, tool, folder,"
+                " started_at, files, symbols, external_symbols, edges, rows_read, error, meta_json, cleared,"
+                " similar_json, similar_note) VALUES ('ready', 'abc', '', '', '', '', '', '2026-12-31', 1, 1, 0, 0, 2,"
+                " '', '', 0, '', '')"
+            )
+        )
+    monkeypatch.undo()
+    assert upgrade(eng, tmp_path / "b8") == [8]
+    with eng.connect() as conn:
+        row = conn.execute(text("SELECT commit_sha, metrics_json, metrics_note FROM code_index")).one()
+        assert tuple(row) == ("abc", "", "")
+        assert conn.execute(text("SELECT COUNT(*) FROM code_metrics")).scalar() == 0
 
 
 def test_the_code_index_stays_out_of_a_backup(tmp_path, monkeypatch):

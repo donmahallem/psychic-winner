@@ -67,6 +67,20 @@ def write_index(
         write_similar(folder, similar, **(similar_meta or {}))
 
 
+def write_metrics(folder: Path, rows: list[list], **meta) -> None:
+    """The two files for these scores of functions."""
+    about = {
+        "format": 1,
+        "commit": "c" * 40,
+        "built_at": BUILT_AT,
+        "made_at": "2026-12-31T11:30:00Z",
+        "tool": "rust-code-analysis",
+        "counts": {"symbols": len(rows), "functions": 4},
+    }
+    (folder / "metrics.json").write_text(json.dumps(about | meta), encoding="utf-8")
+    (folder / "metrics.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows), encoding="utf-8")
+
+
 @pytest.fixture()
 def index(client, monkeypatch):
     """Loads the fixture, or an index of these symbols and relations, without a thread."""
@@ -129,6 +143,8 @@ def test_the_files_become_the_current_index(client, index):
         "counts": {"files": 1, "symbols": 9, "external_symbols": 1, "edges": 8},
         "similar": None,
         "similar_note": "",
+        "metrics": None,
+        "metrics_note": "",
     }
     [only] = state.pop("indexes")
     assert only.pop("loaded_at") and only == now
@@ -635,6 +651,124 @@ def test_an_outline_is_never_cut_and_candidates_are(client, index):
     detail = c.get("/api/code/outline", params={"file": "mod.rs"}).json()["detail"]
     assert detail["message"].startswith("25 files fit") and detail["message"].endswith("the first 20.")
     assert [f["path"] for f in detail["candidates"]] == list(paths[:20])
+
+
+# ─────────────────────────── scores of functions ───────────────────────────
+
+# The number, cognitive, cyclomatic, ploc, mi
+SHAPE_SCORES = [[0, 31, 9, 40, 50.5], [1, 4, 12, 90, -12.3], [3, 31, 2, 5, 120]]
+AREA_SCORES = {"cognitive": 31, "cyclomatic": 9, "ploc": 40, "mi": 50.5}
+
+
+def test_scores_are_loaded_into_the_index_they_belong_to(client, index, tmp_path):
+    c, load = index
+    folder = tmp_path / "reports" / "code-index"
+    now = load(SHAPES, SHAPE_CALLS)["current"]
+    assert (now["metrics"], now["metrics_note"]) == (None, "")
+    assert all("metrics" not in s for s in c.get("/api/code/symbols").json())
+    r = c.post("/api/code/metrics")
+    assert r.status_code == 404 and "run_scores.ps1" in r.json()["detail"]
+
+    write_metrics(folder, SHAPE_SCORES)
+    r = c.post("/api/code/metrics")
+    about = r.json()
+    assert (r.status_code, r.headers["X-Code-Commit"], r.headers["X-Total-Count"]) == (200, "c" * 40, "3")
+    assert c.get("/api/code/index").json()["current"]["metrics"] == about
+    assert about.pop("loaded_at").endswith("Z")
+    assert about == {
+        "symbols": 3,
+        "functions": 4,
+        "tool": "rust-code-analysis",
+        "made_at": "2026-12-31T11:30:00Z",
+    }
+    # In the place of those before
+    write_metrics(folder, SHAPE_SCORES[:1])
+    assert c.post("/api/code/metrics").json()["symbols"] == 1 and rows_by_index(code.METRICS) == {1: 1}
+
+    write_metrics(folder, SHAPE_SCORES, built_at="2026-01-01T00:00:00Z")
+    r = c.post("/api/code/metrics")
+    assert r.status_code == 409 and "The scores in the folder belong to the extraction of 2026-01" in r.json()["detail"]
+    assert c.post("/api/code/metrics", params={"commit": "dead"}).status_code == 404
+    assert c.post("/api/code/metrics", json={"dir": "../out"}).status_code == 422
+
+
+def test_scores_beside_an_index_come_with_it_and_go_with_it(client, index, tmp_path):
+    c, load = index
+    folder = tmp_path / "reports" / "code-index"
+    load(SHAPES)
+    write_metrics(folder, SHAPE_SCORES)
+    now = c.post("/api/code/index", json={"dir": "code-index"}) and c.get("/api/code/index").json()["current"]
+    assert (now["id"], now["metrics"]["symbols"], now["metrics_note"]) == (2, 3, "")
+    assert rows_by_index(code.METRICS) == {2: 3}
+    # Those of another extraction: the index is there without them, and says why
+    write_metrics(folder, SHAPE_SCORES, built_at="2026-01-01T00:00:00Z")
+    c.post("/api/code/index", json={"dir": "code-index"})
+    now = c.get("/api/code/index").json()["current"]
+    assert (now["id"], now["metrics"], rows_by_index(code.METRICS)) == (3, None, {})
+    assert now["metrics_note"].endswith("Run code-index\\run_scores.ps1.")
+
+
+@pytest.mark.parametrize(
+    "rows, meta, why",
+    [
+        ([[9, 1, 1, 1, 1]], {}, "metrics.jsonl, line 1: symbol 9 is not in the index"),
+        ([[4, 1, 1, 1, 1]], {}, "metrics.jsonl, line 1: symbol 4 has no file"),
+        ([[0, 1, 1, 1, 1], [0, 1, 1, 1, 1]], {}, "metrics.jsonl, line 2: symbol 0 has a line already"),
+        ([[0, -1, 1, 1, 1]], {}, "metrics.jsonl, line 1: -1 is not a number from 0 on"),
+        ([[0, 1, 1, 1, "x"]], {}, "metrics.jsonl, line 1: 'x' is not a number"),
+        ([[0, 1, 1, 1, float("nan")]], {}, "metrics.jsonl, line 1: nan is not a number"),
+        ([[0, 1, 1, 1]], {}, "metrics.jsonl, line 1: "),
+        ([[0, 1, 1, 1, 1]], {"counts": {"symbols": 2}}, "metrics.json counts 2 symbols, metrics.jsonl has 1 lines"),
+    ],
+)
+def test_wrong_scores_change_nothing(client, index, tmp_path, rows, meta, why):
+    c, load = index
+    load(SHAPES)
+    folder = tmp_path / "reports" / "code-index"
+    write_metrics(folder, SHAPE_SCORES)
+    before = c.post("/api/code/metrics").json()
+    write_metrics(folder, rows, **meta)
+    r = c.post("/api/code/metrics")
+    assert r.status_code == 422 and why in r.json()["detail"]
+    assert c.get("/api/code/index").json()["current"]["metrics"] == before
+    assert rows_by_index(code.METRICS) == {1: 3}
+
+
+def test_every_symbol_has_its_scores_and_can_be_sorted_by_them(client, index, tmp_path):
+    c, load = index
+    load(SHAPES, SHAPE_CALLS, similar=SHAPE_PAIRS)
+    assert found(c, "", sort="mi") == []
+    write_metrics(tmp_path / "reports" / "code-index", SHAPE_SCORES)
+    c.post("/api/code/metrics")
+
+    def scored(symbols):
+        return {s["n"]: s.get("metrics", {}).get("cognitive") for s in symbols}
+
+    everywhere = {0: 31, 1: 4, 2: None, 3: 31, 4: None}
+    assert scored(c.get("/api/code/symbols").json()) == everywhere
+    assert c.get("/api/code/symbol", params={"id": "0"}).json()["metrics"] == AREA_SCORES
+    outline = c.get("/api/code/outline", params={"file": LIB}).json()["symbols"]
+    assert scored(outline) == {n: everywhere[n] for n in range(4)}
+    around = tree(c, "scx-a::area")
+    assert around["root"]["metrics"] == AREA_SCORES and scored(around["up"]) == {3: 31}
+    assert scored(around["similar"]) == {1: 4, 2: None}
+
+    area, size, alone = "scx-a::area", "scx-a::size", "scx-b::alone"
+    # The worst first, and of equal ones the more referred to; those without scores are left out
+    assert found(c, "", sort="cognitive") == [area, alone, size]
+    assert found(c, "", sort="cyclomatic") == [size, area, alone]
+    assert found(c, "", sort="ploc") == [size, area, alone]
+    assert found(c, "", sort="mi") == [size, area, alone]
+    assert found(c, "area", sort="mi") == [area]
+    assert found(c, "", sort="mi", crate="scx-b") == [alone]
+    r = c.get("/api/code/symbols", params={"sort": "ploc", "limit": 1, "offset": 1})
+    assert (r.headers["X-Total-Count"], [s["id"] for s in r.json()]) == ("3", [area])
+    assert c.get("/api/code/symbols", params={"sort": "name"}).status_code == 422
+
+    # New scores count at once
+    write_metrics(tmp_path / "reports" / "code-index", [[1, 99, 1, 1, 1]])
+    c.post("/api/code/metrics")
+    assert found(c, "", sort="cognitive") == [size]
 
 
 # ─────────────────────────── similar symbols ───────────────────────────

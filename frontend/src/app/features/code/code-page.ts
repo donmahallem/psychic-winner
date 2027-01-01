@@ -225,6 +225,16 @@ export class CodePage {
     const isShown = !this.shownIndex() || this.shownIndex()?.id === current?.id;
     return isShown && !this.hasPairs() ? (current?.similar_note ?? '') : '';
   });
+  /** The same for the scores of functions. */
+  protected readonly hasScores = computed(() => {
+    const current = this.index.hasValue() ? this.index.value().current : null;
+    return !!(this.shownIndex() ?? current)?.metrics;
+  });
+  protected readonly scoresNote = computed(() => {
+    const current = this.index.hasValue() ? this.index.value().current : null;
+    const isShown = !this.shownIndex() || this.shownIndex()?.id === current?.id;
+    return isShown && !this.hasScores() ? (current?.metrics_note ?? '') : '';
+  });
   /** Loaded once for a commit: the search offers them on every place of the page. */
   protected readonly crates = httpResource<CodeCrate[]>(() => ({
     url: '/api/code/crates',

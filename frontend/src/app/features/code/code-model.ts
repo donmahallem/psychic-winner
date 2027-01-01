@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { symbolWords } from '../../core/look';
 import {
+  CodeScores,
   CODE_RELATIONS,
   CodeAlike,
   CodeAmounts,
@@ -375,6 +376,42 @@ export function similarMark({ similar, similar_score: score }: CodeSymbol): stri
   if (!similar) return '';
   const words = `${count(similar)} similar`;
   return score == null ? words : `${words}, ${similar > 1 ? 'up to ' : ''}${percent(score)}`;
+}
+
+/** The scores in the order in which they are named, each with what stands above a list by it. */
+export const SCORES: { key: keyof CodeScores; label: string; means: string }[] = [
+  {
+    key: 'cognitive',
+    label: 'Cognitive',
+    means: 'How hard a function is to follow: its branches, and more for each level of nesting.',
+  },
+  { key: 'cyclomatic', label: 'Cyclomatic', means: 'How many ways lead through a function.' },
+  {
+    key: 'ploc',
+    label: 'Lines of code',
+    means: 'Lines with code, without blank lines and comments.',
+  },
+  {
+    key: 'mi',
+    label: 'Maintainability',
+    means: 'The maintainability index. The lowest is the worst, and it can be below 0.',
+  },
+];
+/** From here on a function is hard to follow: the report of the metrics lists it from here too. */
+const HARD = 25;
+
+export function isHard({ metrics }: CodeSymbol): boolean {
+  return (metrics?.cognitive ?? 0) >= HARD;
+}
+
+/** "cognitive 34, cyclomatic 12" and "88 lines of code, maintainability index 14.2", or nothing. */
+export function scoreWords({ metrics }: CodeSymbol): string[] {
+  if (!metrics) return [];
+  const { cognitive, cyclomatic, ploc, mi } = metrics;
+  return [
+    `cognitive ${count(cognitive)}, cyclomatic ${count(cyclomatic)}`,
+    `${count(ploc)} ${ploc === 1 ? 'line' : 'lines'} of code, maintainability index ${count(mi)}`,
+  ];
 }
 
 /** "14 more callers", "1 more callee" or "2 more similar symbols". */
