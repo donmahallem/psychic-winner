@@ -496,8 +496,12 @@ def _place(s: dict) -> str:
 
 
 def _marks(s: dict) -> str:
-    """What became of a symbol since another commit, and that it has others like it, which `similar` lists."""
-    marks = [s.get("change"), f"{s['similar']} similar" if s.get("similar") else ""]
+    """What became of a symbol since another commit, and that it has others like it, which `similar`
+    lists, with the score of the most alike of them."""
+    alike = f"{s['similar']} similar" if s.get("similar") else ""
+    if alike and "similar_score" in s:
+        alike += f", {'up to ' if s['similar'] > 1 else ''}{s['similar_score']:.2f}"
+    marks = [s.get("change"), alike]
     return f"  ({', '.join(m for m in marks if m)})" if any(marks) else ""
 
 

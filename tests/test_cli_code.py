@@ -259,7 +259,10 @@ def test_similar_symbols_of_one(run):
     assert len(json.loads("\n".join(go("similar", "size", "--json")[0]))["similar"]) == 2
     # A name that fits several, as in `callers`
     lines, code = go("similar", "area")
-    assert code == 1 and lines[1:] == [f"  fn       {A_AREA}  (2 similar)", f"  fn       {B_AREA}  (2 similar)"]
+    assert code == 1 and lines[1:] == [
+        f"  fn       {A_AREA}  (2 similar, up to 0.90)",
+        f"  fn       {B_AREA}  (2 similar, up to 1.00)",
+    ]
     assert "HTTP 404" in go("similar", "nothing")[1]
     assert "without a symbol" in go("similar", "size", "--across")[1]
 
@@ -285,14 +288,16 @@ def test_symbols_tree_and_outline_show_what_has_similar_ones(run, monkeypatch):
     go, reports = run
     write_index(reports / "shapes", SHAPES, SHAPE_CALLS, similar=SHAPE_PAIRS)
     go("index-code", "--dir", "shapes")
-    marked = [f"fn       {x}  (2 similar)" for x in (A_AREA, SIZE, B_AREA)]
+    marked = [
+        f"fn       {x}  (2 similar, up to {score})" for x, score in ((A_AREA, "0.90"), (SIZE, "1.00"), (B_AREA, "1.00"))
+    ]
     assert go("symbols", "--similar") == ([f"{HEAD}: 3 of 3 symbols", *marked], None)
     assert go("symbols", "area", "--similar", "--crate", "scx-b")[0][1:] == marked[2:]
     assert "--similar" in go("symbols")[1]
-    outline = ["2-2  fn  size  (2 similar)", "3-3  fn  area  (2 similar)", "4-4  fn  alone"]
+    outline = ["2-2  fn  size  (2 similar, up to 1.00)", "3-3  fn  area  (2 similar, up to 1.00)", "4-4  fn  alone"]
     assert go("outline", "lib.rs")[0][2:] == outline
 
-    root = [f"{HEAD}. callers: 0 shown; callees: 0 shown", f"fn {SIZE}  (2 similar)"]
+    root = [f"{HEAD}. callers: 0 shown; callees: 0 shown", f"fn {SIZE}  (2 similar, up to 1.00)"]
     block = [f"similar to it ({cli.ALIKE}):", *(f"  {x}" for x in LIKE_SIZE)]
     assert go("tree", "size")[0] == root + block
     assert go("tree", "size", "--no-similar")[0] == root

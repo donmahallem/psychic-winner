@@ -99,19 +99,19 @@ export const TREE: CodeTree = {
 /** `floor_profile` with two similar ones: a copy, and one that only does alike things. */
 export const SIMILAR_TREE: CodeTree = {
   ...TREE,
-  root: { ...TREE.root, similar: 3 },
+  root: { ...TREE.root, similar: 3, similar_score: 0.93 },
   cut: { ...TREE.cut, similar: { more: 1, why: 'limit' } },
-  up: [{ ...TREE.up[0], similar: 2 }, ...TREE.up.slice(1)],
+  up: [{ ...TREE.up[0], similar: 2, similar_score: 0.886 }, ...TREE.up.slice(1)],
   similar: [
     {
-      ...symbol(7, 'roof_profile', { similar: 1 }),
+      ...symbol(7, 'roof_profile', { similar: 1, similar_score: 0.93 }),
       score: 0.93,
       by: { semantic: 0.93, token: 0.75 },
       lines: 14,
       same: 0.95,
     },
     {
-      ...symbol(8, 'wall_profile', { crate: 'scx-curve', similar: 3 }),
+      ...symbol(8, 'wall_profile', { crate: 'scx-curve', similar: 3, similar_score: 0.9 }),
       score: 0.83,
       by: { semantic: 0.83 },
       lines: 20,

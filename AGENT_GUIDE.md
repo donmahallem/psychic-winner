@@ -156,7 +156,7 @@ fn scx-mass::breaks::closed_ends  crates/scx-mass/src/breaks.rs:656-665  fn clos
 | `external` | an outside symbol | ask for that symbol itself |
 | `size` | a side holds 400 symbols at most | a smaller depth, or ask for that symbol |
 
-**Similar symbols.** `(2 similar)` at the end of a line says that two other symbols are much like this one. Look at them with `similar <symbol>` **before you fix a bug in it** (the copy may have the same bug, or already have the fix) and before you write a helper that may be there already. `tree` shows them below the callees (`--no-similar` leaves them out), `symbols --similar --crate scx-num` lists the symbols that have any. `similar scx-sketch::rank::size_of`:
+**Similar symbols.** `(2 similar, up to 0.89)` at the end of a line says that two other symbols are much like this one, the nearest with a score of 0.89. Look at them with `similar <symbol>` **before you fix a bug in it** (the copy may have the same bug, or already have the fix) and before you write a helper that may be there already. `tree` shows them below the callees (`--no-similar` leaves them out), `symbols --similar --crate scx-num` lists the symbols that have any. `similar scx-sketch::rank::size_of`:
 
 ```
 Index of 73563c1eec, 23 minutes old: 1 similar to fn scx-sketch::rank::size_of  crates/scx-sketch/src/rank.rs:580-594

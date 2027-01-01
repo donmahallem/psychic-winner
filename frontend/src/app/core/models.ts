@@ -371,6 +371,8 @@ export interface CodeSymbol {
   out: number;
   /** How many symbols are similar to it: 0 for most. */
   similar: number;
+  /** How alike the most similar of them is, 0 to 1. Only where there is one. */
+  similar_score?: number;
   /** Only where a commit to compare with was named: what happened to it since. */
   change?: CodeChange | '';
 }

@@ -354,14 +354,27 @@ export function similarWords({ side, symbol, parent }: Twig, shown: boolean): st
   if (side === 'middle') {
     if (!symbol.similar) return '';
     const how = shown ? '' : '. Switch similar symbols on to see them';
-    return `${symbolCount(symbol.similar)}${how}`;
+    const score = symbol.similar_score;
+    const nearest =
+      score == null ? '' : `, ${symbol.similar > 1 ? 'the nearest ' : ''}${percent(score)} alike`;
+    return `${symbolCount(symbol.similar)}${nearest}${how}`;
   }
-  // Of one that is similar to the middle only the others are news
+  // Of one that is similar to the middle only the others are news, and the nearest may be the middle
   const others = symbol.similar - (side === 'similar' ? 1 : 0);
   if (!(others > 0)) return '';
   const besides = side === 'similar' && parent ? ` besides ${longName(parent.symbol)}` : '';
   const how = `Put it in the middle${shown ? '' : ' and switch similar symbols on'}`;
-  return `${symbolCount(others)}${besides}. ${how} to see ${others === 1 ? 'it' : 'them'}.`;
+  const score = side === 'similar' ? undefined : symbol.similar_score;
+  const nearest =
+    score == null ? '' : `, ${others > 1 ? 'the nearest ' : ''}${percent(score)} alike`;
+  return `${symbolCount(others)}${besides}${nearest}. ${how} to see ${others === 1 ? 'it' : 'them'}.`;
+}
+
+/** "2 similar, up to 89%" or "1 similar, 89%", to stand beside a symbol; nothing for most. */
+export function similarMark({ similar, similar_score: score }: CodeSymbol): string {
+  if (!similar) return '';
+  const words = `${count(similar)} similar`;
+  return score == null ? words : `${words}, ${similar > 1 ? 'up to ' : ''}${percent(score)}`;
 }
 
 /** "14 more callers", "1 more callee" or "2 more similar symbols". */
