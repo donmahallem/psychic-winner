@@ -27,7 +27,7 @@ jobs:
     outputs:
       latest: ${{ steps.names.outputs.latest }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - name: Choose the tags
         id: names
         env:
