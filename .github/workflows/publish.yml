@@ -1,6 +1,7 @@
 # Puts the image into GitHub's container registry, ghcr.io/<owner>/<repository>:
 #
-#   a commit on main     sha-<7 digits>, and `main`, which always is the newest commit
+#   a push to main       sha-<7 digits>, and `main`, which always is the newest image; only if the
+#                        push changes something that the image is made of (`paths` below)
 #   a tag v1.2.3         1.2.3, and `latest` if no higher version exists; plus a GitHub release
 #   a tag v1.2.3-rc.1    1.2.3-rc.1 and a release marked as a pre-release, never `latest`
 #
@@ -12,6 +13,22 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    # What the image that runs is made of: its source and its dependencies. Tests, tools, documents
+    # and the compose files are not in it. GitHub does not apply this to tags, so a version is
+    # always published. A new file that the Dockerfile copies into the image belongs in this list.
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - app/**
+      - requirements/run.lock
+      - frontend/src/**
+      - "!frontend/src/**/*.spec.ts"
+      - frontend/public/**
+      - frontend/angular.json
+      - frontend/package.json
+      - frontend/package-lock.json
+      - frontend/tsconfig.json
+      - frontend/tsconfig.app.json
 
 permissions:
   contents: read
@@ -24,6 +41,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # To see whether a newer run of this workflow exists
+      actions: read
     outputs:
       latest: ${{ steps.names.outputs.latest }}
     steps:
@@ -70,10 +89,12 @@ jobs:
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           for tag in $TAGS; do docker push "$IMAGE:$tag"; done
-          # Two commits shortly after each other build at the same time: only the newest is `main`
+          # Two pushes shortly after each other build at the same time: only the newest is `main`.
+          # The newest run decides and not the newest commit, which may have no image.
           if [ "$GITHUB_REF_TYPE" = branch ]; then
-            newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
-            if [ "$newest" = "$GITHUB_SHA" ]; then
+            runs="repos/$GITHUB_REPOSITORY/actions/workflows/publish.yml/runs"
+            newest=$(gh api "$runs?branch=$GITHUB_REF_NAME&event=push&per_page=1" --jq '.workflow_runs[0].run_number')
+            if [ "$newest" = "$GITHUB_RUN_NUMBER" ]; then
               docker tag "$IMAGE:$TAGS" "$IMAGE:main"
               docker push "$IMAGE:main"
               TAGS="$TAGS main"
