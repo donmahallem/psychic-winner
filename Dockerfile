@@ -120,4 +120,5 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8090"]
 ARG REVISION=""
 ENV TRACKER_REVISION=${REVISION}
 LABEL org.opencontainers.image.title="scx findings tracker" \
+      org.opencontainers.image.description="Tracker for findings about a Rust code base: a web app and an API for findings, scanner leads and pull requests, a map of how they relate, and a browser for symbols and call trees. Needs a MariaDB database." \
       org.opencontainers.image.revision=${REVISION}
