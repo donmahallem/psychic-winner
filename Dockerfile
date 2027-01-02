@@ -17,7 +17,7 @@
 
 # A newer base is a decision and not an accident: change the digest here, nowhere else.
 ARG NODE_IMAGE=node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
-ARG PYTHON_IMAGE=python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+ARG PYTHON_IMAGE=python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 
 # ───────────────────────────── The web app ─────────────────────────────
