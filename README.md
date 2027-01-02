@@ -92,29 +92,22 @@ $C run --rm browser node shoot.cjs /map        # a picture of a page, in fronten
 - The containers of the copy are stages of the one `Dockerfile` (`dev` for `api` and `py`,
   `node` for `web`), so they have the Python and the packages of the live image.
 - Everything fetched is pinned: the Node and the Python base by digest in the `Dockerfile`, the
-  Puppeteer image by digest in `docker-compose.dev.yml`, the Python packages by version and
-  checksum, the npm packages by `frontend/package-lock.json`. `mariadb:11` is named by tag, as in
+  Puppeteer image by digest in `docker-compose.dev.yml`, the Python packages by exact version,
+  the npm packages by `frontend/package-lock.json`. `mariadb:11` is named by tag, as in
   `docker-compose.yml`. A package or image is only added with the owner's consent.
 
 ### Python packages
 
-`requirements/run.txt` names what the tracker runs with, `requirements/dev.txt` what only the
-tests and the linter need, both as ranges. What is installed is in `run.lock` and `dev.lock`:
-every package at an exact version with the checksum of its file, and pip takes nothing else.
-
-```bash
-$C run --rm --no-deps py python tools/lock-python.py             # adds what is missing, keeps every version
-$C run --rm --no-deps py python tools/lock-python.py --upgrade   # the newest versions the ranges allow
-```
-
-`--upgrade` is a decision, like a new package: the tracker would run on versions nobody has
-tested. After either, build the image and run every check before it goes live.
+`requirements/run.txt` names every package and exact version the tracker runs with.
+`requirements/dev.txt` names every package and exact version used only by tests and the linter.
+Renovate updates these pinned versions directly; there are no generated lock files or
+checksum-maintenance scripts. Build the image and run every check after a dependency update.
 
 ### Taking a change live
 
 The `Dockerfile` builds in stages: the web app with its checks (format, lint, unit tests), the
 Python packages, the backend's checks, and last the image that runs. No image comes out unless
-both sets of checks passed. The image that runs holds Python, the locked packages, `app/` and
+both sets of checks passed. the image that runs holds Python, the pinned packages, `app/` and
 the built web app, and nothing to test, build or install with. The tracker runs in it as a user
 without rights on a read-only file system (`docker-compose.yml`); it can write to `/backups`.
 
@@ -141,7 +134,7 @@ $C run --rm -e READ_ONLY=1 -e APP_URL=http://host.docker.internal:8090/app -e ON
 ```
 
 - **What a build fetches.** The first build on a machine, and a build after
-  `frontend/package-lock.json`, a lock file in `requirements/` or a digest in the `Dockerfile`
+  `frontend/package-lock.json`, a requirements file in `requirements/` or a digest in the `Dockerfile`
   changed, fetches from npm, PyPI or Docker Hub: the pinned files and nothing else. Every other
   build takes those stages from Docker's store and fetches nothing.
 - **Which code runs.** `GET /api/health` has `revision`, the commit the image was built from
