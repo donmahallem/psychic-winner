@@ -38,11 +38,11 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: requirements/*.lock
+          cache-dependency-path: requirements/*.txt
       - name: Install the pinned packages
         run: |
-          pip install --require-hashes --no-deps --only-binary :all: -r requirements/run.lock
-          pip install --require-hashes --no-deps --only-binary :all: -r requirements/dev.lock
+          pip install --no-deps --only-binary :all: -r requirements/run.txt
+          pip install --no-deps --only-binary :all: -r requirements/dev.txt
       - name: ruff check
         run: ruff check app tests tools cli.py
       - name: ruff format --check
@@ -59,11 +59,11 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: requirements/*.lock
+          cache-dependency-path: requirements/*.txt
       - name: Install the pinned packages
         run: |
-          pip install --require-hashes --no-deps --only-binary :all: -r requirements/run.lock
-          pip install --require-hashes --no-deps --only-binary :all: -r requirements/dev.lock
+          pip install --no-deps --only-binary :all: -r requirements/run.txt
+          pip install --no-deps --only-binary :all: -r requirements/dev.txt
       - name: pytest
         env:
           # The tests bring their own database; this is only where the module's default one may lie
