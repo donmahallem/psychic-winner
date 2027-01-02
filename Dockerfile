@@ -11,7 +11,7 @@
 #   docker build --build-arg REVISION=$(git rev-parse --short HEAD) -t scx-findings-tracker:candidate .
 #
 # An image exists only if `web` and `test` passed. Everything that is fetched is pinned: the two
-# base images by digest, the Python packages by version and checksum (requirements/*.lock), the
+# base images by digest, the Python packages by exact version (requirements/*.txt), the
 # npm packages by frontend/package-lock.json. Docker keeps the stages that fetch, so a build
 # after a change of code fetches nothing. README.md, "Taking a change live", has the rest.
 
@@ -65,18 +65,18 @@ WORKDIR /app
 FROM python AS deps
 
 # The system's pip fills /venv, which has no pip of its own: nothing in the image that runs
-# can install a package. Only the files named in the lock file, checked by their checksums.
-COPY requirements/run.lock /tmp/run.lock
+# can install a package.
+COPY requirements/run.txt /tmp/run.txt
 RUN --mount=type=cache,target=/root/.cache/pip \
     python -m venv --without-pip /venv \
-    && pip --python /venv/bin/python install --require-hashes --no-deps --only-binary :all: -r /tmp/run.lock
+    && pip --python /venv/bin/python install --no-deps --only-binary :all: -r /tmp/run.txt
 
 
 FROM deps AS dev
 
-COPY requirements/dev.lock /tmp/dev.lock
+COPY requirements/dev.txt /tmp/dev.txt
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip --python /venv/bin/python install --require-hashes --no-deps --only-binary :all: -r /tmp/dev.lock
+    pip --python /venv/bin/python install --no-deps --only-binary :all: -r /tmp/dev.txt
 
 
 FROM dev AS test

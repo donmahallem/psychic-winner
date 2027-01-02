@@ -7,6 +7,13 @@
       "/^requirements/run\\.txt$/"
     ]
   },
+  "packageRules": [
+    {
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["requirements/*.txt"],
+      "rangeStrategy": "pin"
+    }
+  ],
   "customManagers": [
     {
       "customType": "regex",

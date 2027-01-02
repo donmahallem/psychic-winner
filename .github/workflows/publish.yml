@@ -20,7 +20,7 @@ on:
       - Dockerfile
       - .dockerignore
       - app/**
-      - requirements/run.lock
+      - requirements/run.txt
       - frontend/src/**
       - "!frontend/src/**/*.spec.ts"
       - frontend/public/**
