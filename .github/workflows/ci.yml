@@ -153,7 +153,21 @@ jobs:
           if docker run --rm --entrypoint python findings-tracker:ci -m pip --version; then
             echo "pip is in the image that runs" && exit 1
           fi
-
+          
+  renovate-validate:
+    name: Validate Renovate config
+    #needs: changes
+    if: github.event_name == 'pull_request'
+    runs-on: *runner
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Validate Renovate config
+        run: npx --yes --package renovate -- renovate-config-validator --strict
+        
   ci-passed:
     name: CI passed
     # Runs also after a failure: GitHub counts a skipped check as passed, so a job that was only
