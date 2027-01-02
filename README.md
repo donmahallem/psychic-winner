@@ -98,17 +98,10 @@ $C run --rm browser node shoot.cjs /map        # a picture of a page, in fronten
 
 ### Python packages
 
-`requirements/run.txt` names what the tracker runs with, `requirements/dev.txt` what only the
-tests and the linter need, both as ranges. What is installed is in `run.lock` and `dev.lock`:
-every package at an exact version with the checksum of its file, and pip takes nothing else.
-
-```bash
-$C run --rm --no-deps py python tools/lock-python.py             # adds what is missing, keeps every version
-$C run --rm --no-deps py python tools/lock-python.py --upgrade   # the newest versions the ranges allow
-```
-
-`--upgrade` is a decision, like a new package: the tracker would run on versions nobody has
-tested. After either, build the image and run every check before it goes live.
+`requirements/run.txt` names every package and exact version the tracker runs with.
+`requirements/dev.txt` names every package and exact version used only by tests and the linter.
+Renovate updates these pinned versions directly; there are no separate generated lock files or
+checksum-maintenance scripts. Build the image and run every check after a dependency update.
 
 ### Taking a change live
 

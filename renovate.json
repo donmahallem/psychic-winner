@@ -1,4 +1,12 @@
 {
     "baseBranchPatterns": ["main"],
-    "extends": ["github>donmahallem/renovate-config"]
+    "extends": ["github>donmahallem/renovate-config"],
+    "packageRules": [
+        {
+            "matchManagers": ["pip_requirements"],
+            "matchFileNames": ["requirements/*.txt"],
+            "groupName": "Python dependencies",
+            "rangeStrategy": "pin"
+        }
+    ]
 }
