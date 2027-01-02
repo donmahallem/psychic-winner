@@ -1,6 +1,6 @@
 # Written by tools/lock-python.py from requirements/dev.txt. Do not edit by hand.
 # For the tests and the linter only, on top of run.lock.
-# Each with its exact version and the checksum of its wheel for Python 3.12 on Linux x86-64.
+# Each with its exact version and the checksum of its wheel for Python 3.15 on Linux x86-64.
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
 httpcore==1.0.9 \
