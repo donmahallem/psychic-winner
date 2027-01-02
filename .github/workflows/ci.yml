@@ -143,8 +143,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.0
       - name: Build all stages
-        run: docker build --build-arg REVISION="${GITHUB_SHA}" --tag findings-tracker:ci .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: findings-tracker:ci
+          build-args: REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: The image starts and has no pip
         run: |
           # Under the restrictions of the live service; the default database needs a place to lie
@@ -161,8 +170,8 @@ jobs:
     runs-on: *runner
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Validate Renovate config
