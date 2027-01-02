@@ -34,8 +34,8 @@ jobs:
     runs-on: *runner
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/checkout@v7.0
+      - uses: actions/setup-python@v7.1
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -55,8 +55,8 @@ jobs:
     runs-on: *runner
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/checkout@v7.0
+      - uses: actions/setup-python@v7.1
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -79,8 +79,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.2.0
+      - uses: actions/checkout@v7.0
+      - uses: actions/setup-node@v7.2
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -100,8 +100,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.2.0
+      - uses: actions/checkout@v7.0
+      - uses: actions/setup-node@v7.2
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -119,8 +119,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.2.0
+      - uses: actions/checkout@v7.0
+      - uses: actions/setup-node@v7.2
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -142,7 +142,7 @@ jobs:
     runs-on: *runner
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7.0
       - name: Build all stages
         run: docker build --build-arg REVISION="${GITHUB_SHA}" --tag findings-tracker:ci .
       - name: The image starts and has no pip
