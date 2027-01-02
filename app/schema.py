@@ -197,6 +197,43 @@ def _m8_code_metrics(conn: Connection) -> None:
     add_column(conn, "code_index", "metrics_note", "TEXT NOT NULL DEFAULT ''")
 
 
+def _m9_code_index_cascade(conn: Connection) -> None:
+    """Rebuild derived code-index tables so they all cascade when an index commit is deleted.
+    The rows are replaceable from `cli.py index-code`, and are not included in backups."""
+    from .models import CodeEdge, CodeFile, CodeIndex, CodeMetrics, CodeSimilar, CodeSymbol
+
+    child_tables = (CodeFile, CodeSymbol, CodeEdge, CodeSimilar, CodeMetrics)
+    if all(
+        any(
+            fk.get("referred_table") == "code_index"
+            and str((fk.get("options") or {}).get("ondelete", "")).upper() == "CASCADE"
+            for fk in inspect(conn).get_foreign_keys(model.__table__.name)
+        )
+        for model in child_tables
+    ):
+        return
+
+    for table in (
+        CodeMetrics.__table__,
+        CodeSimilar.__table__,
+        CodeEdge.__table__,
+        CodeSymbol.__table__,
+        CodeFile.__table__,
+        CodeIndex.__table__,
+    ):
+        table.drop(conn, checkfirst=True)
+
+    for table in (
+        CodeIndex.__table__,
+        CodeFile.__table__,
+        CodeSymbol.__table__,
+        CodeEdge.__table__,
+        CodeSimilar.__table__,
+        CodeMetrics.__table__,
+    ):
+        table.create(conn, checkfirst=True)
+
+
 MIGRATIONS = [
     Migration(1, "commit columns", _m1_commit_columns),
     Migration(2, "claims, reasons, revisions and file hashes", _m2_new_columns),
@@ -206,6 +243,7 @@ MIGRATIONS = [
     Migration(6, "bench runs table", _m6_bench_runs),
     Migration(7, "code index tables", _m7_code_index),
     Migration(8, "scores of functions in the code index", _m8_code_metrics),
+    Migration(9, "cascade delete code index rows", _m9_code_index_cascade),
 ]
 LATEST = MIGRATIONS[-1].version
 

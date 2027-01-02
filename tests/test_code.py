@@ -190,7 +190,7 @@ def test_a_second_load_replaces_the_first(client, index, monkeypatch):
         assert set(rows_by_index(table)) <= {2}, table.name
     with app_main.engine.connect() as conn:
         states = conn.execute(select(code.INDEX.c.state, code.INDEX.c.cleared).order_by(code.INDEX.c.id)).all()
-    assert [tuple(s) for s in states] == [("old", True), ("ready", False)]
+    assert [tuple(s) for s in states] == [("ready", False)]
     assert [s["name"] for s in c.get("/api/code/symbols").json()] == ["only"]
 
 
@@ -1127,6 +1127,10 @@ def test_an_index_can_be_dropped(two):
     assert (r.status_code, r.json()["commit"]) == (200, NEW["commit"])
     for table in (code.FILE, code.SYMBOL, code.EDGE):
         assert set(rows_by_index(table)) == {2}, table.name
+    for table in (code.SIMILAR, code.METRICS):
+        assert 1 not in rows_by_index(table), table.name
+    with app_main.engine.begin() as conn:
+        assert conn.scalar(select(func.count()).select_from(code.INDEX)) == 1
     assert c.get("/api/code/index").json()["current"]["commit"] == OLD["commit"]
     assert found(c, "gone") == ["scx-a::m::gone"]
     assert not [k for k in code._diffs if 1 in (k[0], k[2])]

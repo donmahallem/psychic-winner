@@ -48,7 +48,11 @@ By accident.
 def create_engine(url: str):
     """A database in a file that does not wait for the disk, which takes a second per migration."""
     eng = sqlalchemy.create_engine(url)
-    event.listen(eng, "connect", lambda conn, _: conn.execute("PRAGMA synchronous=OFF"))
+    def enable_sqlite(conn, _):
+        conn.execute("PRAGMA synchronous=OFF")
+        conn.execute("PRAGMA foreign_keys=ON")
+
+    event.listen(eng, "connect", enable_sqlite)
     return eng
 
 
@@ -270,10 +274,10 @@ def test_schema_6_gets_the_tables_of_the_code_index(tmp_path, monkeypatch):
     assert current_version(eng) == 6 and not CODE_TABLES & set(inspect(eng).get_table_names())
     before = dump(eng)["tables"]
 
-    assert upgrade(eng, tmp_path / "b7") == [7, 8]
+    assert upgrade(eng, tmp_path / "b7") == [7, 8, 9]
     assert CODE_TABLES <= set(inspect(eng).get_table_names())
     after = dump(eng)["tables"]
-    assert [r["version"] for r in after.pop("schema_migrations")] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert [r["version"] for r in after.pop("schema_migrations")] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
     before.pop("schema_migrations")
     assert after == before
     # The tables work: what the models say is what the database has
@@ -299,11 +303,25 @@ def test_schema_7_keeps_its_indexes_and_can_take_scores(tmp_path, monkeypatch):
             )
         )
     monkeypatch.undo()
-    assert upgrade(eng, tmp_path / "b8") == [8]
+    assert upgrade(eng, tmp_path / "b8") == [8, 9]
     with eng.connect() as conn:
-        row = conn.execute(text("SELECT commit_sha, metrics_json, metrics_note FROM code_index")).one()
-        assert tuple(row) == ("abc", "", "")
+        assert conn.execute(text("SELECT commit_sha FROM code_index")).scalar() == "abc"
         assert conn.execute(text("SELECT COUNT(*) FROM code_metrics")).scalar() == 0
+
+
+def test_schema_9_rebuilds_code_tables_with_cascade_delete(tmp_path, monkeypatch):
+    eng = old_database(tmp_path / "old.db")
+    monkeypatch.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:8])
+    monkeypatch.setattr(schema, "LATEST", 8)
+    upgrade(eng, tmp_path / "b")
+    monkeypatch.undo()
+
+    assert upgrade(eng, tmp_path / "b9") == [9]
+    add_code_rows(eng)
+    with eng.begin() as conn:
+        conn.execute(sqlalchemy.delete(CodeIndex.__table__).where(CodeIndex.__table__.c.id == 1))
+        for table in (CodeEdge, CodeSimilar, CodeMetrics):
+            assert conn.scalar(sqlalchemy.select(sqlalchemy.func.count()).select_from(table.__table__)) == 0
 
 
 def test_the_code_index_stays_out_of_a_backup(tmp_path, monkeypatch):
@@ -330,6 +348,8 @@ def test_a_backup_restores_beside_a_code_index(tmp_path):
     back = create_engine(f"sqlite:///{tmp_path / 'back.db'}")
     upgrade(back)
     add_code_rows(back)
+    with back.connect() as conn:
+        assert conn.execute(text("SELECT kind FROM code_edges")).scalars().all() == ["calls"]
     counts = restore(back, data)
     assert counts["findings"] == 6 and not CODE_TABLES & set(counts)
     with back.connect() as conn:
