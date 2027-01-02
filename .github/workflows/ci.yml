@@ -25,12 +25,13 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.12"
-  NODE_VERSION: "24"
+  NODE_VERSION: "24.15"
+  RUNNER_VERSION: &runner "ubuntu-26.04"
 
 jobs:
   api-lint:
     name: API lint and format
-    runs-on: ubuntu-26.04
+    runs-on: *runner
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -51,7 +52,7 @@ jobs:
   api-test:
     name: API tests
     needs: [api-lint, web-lint]
-    runs-on: ubuntu-26.04
+    runs-on: *runner
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -72,7 +73,7 @@ jobs:
 
   web-lint:
     name: Web app lint and format
-    runs-on: ubuntu-26.04
+    runs-on: *runner
     timeout-minutes: 10
     defaults:
       run:
@@ -93,7 +94,7 @@ jobs:
   web-test:
     name: Web app unit tests
     needs: [api-lint, web-lint]
-    runs-on: ubuntu-26.04
+    runs-on: *runner
     timeout-minutes: 15
     defaults:
       run:
@@ -112,7 +113,7 @@ jobs:
   web-build:
     name: Web app build
     needs: [api-lint, web-lint]
-    runs-on: ubuntu-26.04
+    runs-on: *runner
     timeout-minutes: 15
     defaults:
       run:
@@ -138,7 +139,7 @@ jobs:
   image:
     name: Docker image
     needs: [api-test, web-test, web-build]
-    runs-on: ubuntu-26.04
+    runs-on: *runner
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -159,7 +160,7 @@ jobs:
     # skipped would let the pull request through.
     if: always()
     needs: [api-lint, web-lint, api-test, web-test, web-build, image]
-    runs-on: ubuntu-26.04
+    runs-on: *runner
     timeout-minutes: 5
     steps:
       - name: Every job before this one succeeded
