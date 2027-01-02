@@ -6,4 +6,4 @@ sqlalchemy>=2.0,<3.0
 pydantic>=2.9,<3.0
 pymysql>=1.1,<2.0
 # pymysql needs it for the way MariaDB checks a password
-cryptography>=43.0,<46.0
+cryptography>=46,<46.1
