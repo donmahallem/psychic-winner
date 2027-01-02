@@ -9,7 +9,7 @@
         "/(^|/)\\.github/workflows/.+\\.ya?ml$/"
       ],
       "matchStrings": [
-        "RUNNER_VERSION:\\s*[\"']?(?<depName>ubuntu|macos|windows)-(?<currentValue>[a-zA-Z0-9.-]+)[\"']?"
+        "RUNNER_VERSION:\\s*(?:&[a-zA-Z0-9_-]+\\s+)?[\"']?(?<depName>ubuntu|macos|windows)-(?<currentValue>[a-zA-Z0-9.-]+)[\"']?"
       ],
       "datasourceTemplate": "github-runners"
     },
