@@ -30,13 +30,16 @@ on:
       - frontend/tsconfig.json
       - frontend/tsconfig.app.json
 
+env:
+  RUNNER_VERSION: &runner "ubuntu-26.04"
+  
 permissions:
   contents: read
 
 jobs:
   image:
     name: Build and push the image
-    runs-on: ubuntu-26.04
+    runs-on: *runner
     timeout-minutes: 30
     permissions:
       contents: read
@@ -106,7 +109,7 @@ jobs:
     name: GitHub release
     needs: image
     if: github.ref_type == 'tag'
-    runs-on: ubuntu-26.04
+    runs-on: *runner
     timeout-minutes: 5
     permissions:
       contents: write
