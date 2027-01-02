@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -20,6 +20,7 @@ def client(tmp_path: Path, monkeypatch):
         poolclass=StaticPool,
         future=True,
     )
+    event.listen(eng, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
     TestSession = sessionmaker(bind=eng, autoflush=False, autocommit=False, expire_on_commit=False)
 
     def _override_db():

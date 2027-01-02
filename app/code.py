@@ -512,10 +512,13 @@ def _make_ready(eng: Engine, index_id: int) -> None:
 def _clear_leftovers(eng: Engine) -> None:
     """Removes the rows of every index that is no longer used, a part at a time."""
     with eng.connect() as conn:
-        ids = conn.scalars(
-            select(INDEX.c.id).where(INDEX.c.state.in_(("old", "failed")), INDEX.c.cleared.is_(False))
-        ).all()
-    for index_id in ids:
+        old = conn.scalars(select(INDEX.c.id).where(INDEX.c.state == "old")).all()
+        failed = conn.scalars(select(INDEX.c.id).where(INDEX.c.state == "failed", INDEX.c.cleared.is_(False))).all()
+    for index_id in old:
+        _forget(index_id)
+        with eng.begin() as conn:
+            conn.execute(delete(INDEX).where(INDEX.c.id == index_id))
+    for index_id in failed:
         _forget(index_id)
         for table, key in (
             (METRICS, METRICS.c.n),

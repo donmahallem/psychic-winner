@@ -431,7 +431,9 @@ class CodeFile(Base):
     __tablename__ = "code_files"
     __table_args__ = (_CODE_TABLE,)
 
-    index_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    index_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("code_index.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
+    )
     n: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     path: Mapped[str] = mapped_column(String(512))
     crate: Mapped[str] = mapped_column(String(64))
@@ -448,7 +450,9 @@ class CodeSymbol(Base):
         _CODE_TABLE,
     )
 
-    index_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    index_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("code_index.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
+    )
     n: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     id: Mapped[str] = mapped_column(Text)
     id_sha: Mapped[str] = mapped_column(String(40))
@@ -478,7 +482,9 @@ class CodeEdge(Base):
     __tablename__ = "code_edges"
     __table_args__ = (Index("ix_code_edges_dst", "index_id", "dst"), _CODE_TABLE)
 
-    index_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    index_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("code_index.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
+    )
     src: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     dst: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     kind: Mapped[str] = mapped_column(String(16), primary_key=True)
@@ -493,7 +499,9 @@ class CodeSimilar(Base):
     __tablename__ = "code_similar"
     __table_args__ = (_CODE_TABLE,)
 
-    index_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    index_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("code_index.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
+    )
     a: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     b: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     # semantic or token
@@ -511,7 +519,9 @@ class CodeMetrics(Base):
     __tablename__ = "code_metrics"
     __table_args__ = (_CODE_TABLE,)
 
-    index_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    index_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("code_index.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
+    )
     # The `n` of a symbol
     n: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     cognitive: Mapped[int] = mapped_column(Integer)
