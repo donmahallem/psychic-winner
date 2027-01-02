@@ -1,4 +1,41 @@
 {
-    "baseBranchPatterns": ["main"],
-    "extends": ["github>donmahallem/renovate-config"]
+  "baseBranchPatterns": ["main"],
+  "extends": ["github>donmahallem/renovate-config"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update GitHub Actions runner versions defined in env variables",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "RUNNER_VERSION:\\s*[\"']?(?<depName>ubuntu|macos|windows)-(?<currentValue>[a-zA-Z0-9.-]+)[\"']?"
+      ],
+      "datasourceTemplate": "github-runners"
+    },
+    {
+      "customType": "regex",
+      "description": "Update PYTHON_VERSION env variable in GitHub Actions",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "PYTHON_VERSION:\\s*[\"']?(?<currentValue>[0-9.]+)[\"']?"
+      ],
+      "depNameTemplate": "python",
+      "datasourceTemplate": "python-version"
+    },
+    {
+      "customType": "regex",
+      "description": "Update NODE_VERSION env variable in GitHub Actions",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "NODE_VERSION:\\s*[\"']?(?<currentValue>[0-9.]+)[\"']?"
+      ],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version"
+    }
+  ]
 }
